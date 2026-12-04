@@ -115,7 +115,7 @@ function fraseDoEfeito(p: {
     case 'sem_saldo':
       return 'Remarcando agora: o banco RECUSA — a franquia do mês acabou e o aluno não tem reposição. Marque a remarcação como cortesia para não cobrar nada dele.'
     case 'fora_do_aviso':
-      return `Remarcando agora: o banco RECUSA — a aula está a menos de ${plural(p.minNoticeHours, 'hora', 'horas')} do começo. Se foi combinado com a professora, ligue "furar antecedência" nas opções.`
+      return `Remarcando agora: o banco RECUSA — a aula está a menos de ${plural(p.minNoticeHours, 'hora', 'horas')} do começo, e nem cortesia nem "furar antecedência" mudam isso.`
     case 'contrato_inativo':
       return 'Remarcando agora: o banco RECUSA — o contrato do aluno não está ativo (pausado ou encerrado). Retome o contrato na ficha dele antes de remarcar.'
     case 'nao_remarcavel':
@@ -454,14 +454,14 @@ export default async function RemarcarAdminPage({
             dizer isso aqui do que deixá-la descobrir no envio. */}
         {isCortesia && !motivo && quem !== 'escola' && (
           <p className="px-5 pb-5 text-sm font-medium text-ink-900">
-            A cortesia precisa de um motivo — escreva-o acima e toque em Aplicar. Sem ele, o sistema
-            recusa a remarcação.
+            A cortesia precisa de um motivo — escreva-o acima e toque em Aplicar, ou no próprio
+            envio. Sem ele, o sistema recusa a remarcação.
           </p>
         )}
         {quem === 'escola' && !motivo && (
           <p className="px-5 pb-5 text-sm font-medium text-ink-900">
             Quando a escola pede a mudança, o motivo é obrigatório — escreva-o acima e toque em
-            Aplicar. Sem ele, o sistema recusa a remarcação.
+            Aplicar, ou no próprio envio. Sem ele, o sistema recusa a remarcação.
           </p>
         )}
         {quem === 'escola' && isCortesia && (

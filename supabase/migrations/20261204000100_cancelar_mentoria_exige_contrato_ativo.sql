@@ -31,7 +31,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('mentorship_book:' || v_b.contract_id::text, 0));
   -- NOVO: mesma régua da reserva (book_mentorship_session exige contrato ativo)
   if not exists (select 1 from contracts c where c.id = v_b.contract_id and c.status = 'active') then
-    raise exception 'esta reserva é de um contrato que não está mais ativo — fale com o atendimento';
+    raise exception 'esta reserva é de um contrato que não está ativo — fale com o atendimento';
   end if;
   if v_sess.status = 'cancelled' then
     raise exception 'o encontro foi cancelado — seu crédito já voltou';

@@ -309,7 +309,9 @@ export async function cancelMyMentorshipBookingAction(formData: FormData): Promi
     const m = error.message
     const friendly = m.includes('24h')
       ? `Faltam menos de 24h para o encontro — ${FALE_COM_A_GENTE} para resolver isso junto.`
-      : `Não deu: ${m}`
+      : m.includes('contrato que não está ativo')
+        ? `Esta reserva é de um contrato que não está ativo — ${FALE_COM_A_GENTE} para resolver isso junto.`
+        : `Não deu: ${m}`
     await comFlash(friendly, '/portal/mentoria')
   }
   try {

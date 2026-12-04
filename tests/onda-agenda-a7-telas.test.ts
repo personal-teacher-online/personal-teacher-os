@@ -517,10 +517,12 @@ describe('A7/telas · Remarcar do admin: slot-picker e saldo re-exposto', () => 
     expect(texto).toContain('Ou marcar um horário novo')
   })
 
-  it('fora do aviso mínimo, a saída nomeada é o "furar antecedência"', async () => {
+  // O banco recusa a aula dentro do aviso mínimo SEM olhar o bypass, que só fura a
+  // antecedência do horário de destino (`reschedule_class_at`).
+  it('fora do aviso mínimo, a tela não manda ligar uma opção que o banco ignora', async () => {
     preview('fora_do_aviso')
     const { texto } = await telaDeRemarcar()
-    expect(texto).toContain('furar antecedência')
+    expect(texto).toContain('nem cortesia nem "furar antecedência" mudam isso')
     expect(texto).toContain('Ou marcar um horário novo')
   })
 

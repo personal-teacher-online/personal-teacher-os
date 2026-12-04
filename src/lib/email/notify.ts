@@ -17,19 +17,21 @@ const BUSINESS_TZ = 'America/Cuiaba'
  * Client e função de envio INJETADOS: a action passa o service client (e-mails vivem
  * em auth.users) e o sendEmail real; os testes passam um coletor (caso 9 do goal).
  */
+/** Devolve quantos ALUNOS da aula ficaram sem e-mail por não terem login/endereço. */
 export async function sendRescheduleEmails(
   admin: SupabaseClient,
   opts: { newInstanceId: string; actorUserId: string },
   /** `para` diz de quem é o e-mail: só o do ALUNO decide o recado da tela */
   send: (email: Email, para: 'aluno' | 'professora') => Promise<void>,
-): Promise<void> {
+): Promise<number> {
+  let alunosSemEmail = 0
 
   const { data: inst } = await admin
     .from('class_instances')
     .select('id, contract_id, teacher_id, starts_at_utc, reschedule_of')
     .eq('id', opts.newInstanceId)
     .single()
-  if (!inst?.reschedule_of) return // resgate/avulsa: sem e-mail aprovado para este caso
+  if (!inst?.reschedule_of) return 0 // resgate/avulsa: sem e-mail aprovado para este caso
 
   // #192: a trilha traz o que o BANCO decidiu (`diff`) e quem mexeu (`actor`).
   const lerTrilha = () =>
@@ -53,7 +55,7 @@ export async function sendRescheduleEmails(
       admin.from('teachers').select('display_name, profile_id, iana_tz').eq('id', inst.teacher_id).single(),
       lerTrilha(),
     ])
-  if (!oldInst || !contract) return
+  if (!oldInst || !contract) return 0
   // Falha passageira na leitura da trilha: UMA segunda tentativa antes de
   // desistir do e-mail (não há fila para ele — dívida #209).
   const { data: auditRows, error: auditErr } = primeiraLeitura.error ? await lerTrilha() : primeiraLeitura
@@ -82,7 +84,7 @@ export async function sendRescheduleEmails(
   }
 
   const actor = members.find((m) => m.profile_id === opts.actorUserId) ?? members[0]
-  if (!actor) return
+  if (!actor) return 0
   const studentTz = actor.iana_tz
 
   // "Como foi descontado" — o que o BANCO decidiu (audit da RPC).
@@ -129,6 +131,7 @@ export async function sendRescheduleEmails(
     for (const m of members) {
       const to = await emailOf(m.profile_id)
       if (!to) {
+        alunosSemEmail++
         console.log(`[email 3t pulado] ${m.display_name} sem login/e-mail`)
         continue
       }
@@ -164,13 +167,15 @@ export async function sendRescheduleEmails(
         console.log(`[email 4e pulado] professora ${teacher.display_name ?? '?'} sem login/e-mail`)
       }
     }
-    return
+    return alunosSemEmail
   }
 
   // E-mail 3 — quem remarcou.
   const actorEmail = await emailOf(actor.profile_id)
   if (actorEmail) {
     await send({ to: actorEmail, ...studentEmail(facts) }, 'aluno')
+  } else {
+    alunosSemEmail++
   }
 
   // E-mail 3b — o(s) outro(s) membro(s) do casal (D3).
@@ -186,6 +191,7 @@ export async function sendRescheduleEmails(
         }),
       }, 'aluno')
     } else {
+      alunosSemEmail++
       console.log(`[email 3b pulado] membro ${m.display_name} sem login/e-mail`)
     }
   }
@@ -210,4 +216,5 @@ export async function sendRescheduleEmails(
   } else {
     console.log(`[email 4 pulado] professora ${teacher?.display_name ?? '?'} sem login/e-mail (Fase 3)`)
   }
+  return alunosSemEmail
 }

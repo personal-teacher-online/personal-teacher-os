@@ -108,7 +108,14 @@ describe('temMentoriaAtiva (roda em toda página do portal)', () => {
     const cliente = {
       from: (tabela: string) => {
         leituras.push(tabela)
-        return { select: () => ({ eq: async () => ({ data, error: null }) }) }
+        const consulta = {
+          select: () => consulta,
+          eq: () => consulta,
+          limit: () => consulta,
+          maybeSingle: () => consulta,
+          then: (ok: (r: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok),
+        }
+        return consulta
       },
       rpc: async (fn: string) => {
         leituras.push(fn)
@@ -315,6 +322,7 @@ const RECADOS_DO_PORTAL: ReadonlyArray<readonly [string, TomDoAviso]> = [
   ['Presença confirmada — até lá! ✓', 'sucesso'],
   // ---- mentoria ----
   ['Faltam menos de 24h para o encontro — «…» para resolver isso junto.', 'erro'],
+  ['Esta reserva é de um contrato que não está ativo — «…» para resolver isso junto.', 'erro'],
   ['Reserva cancelada — seu crédito voltou. ✓', 'sucesso'],
   ['Essa data acabou de lotar — escolha outra.', 'erro'],
   ['Sua próxima mentoria ainda não está liberada.', 'erro'],
@@ -778,7 +786,7 @@ const RECADOS_DA_AGENDA: ReadonlyArray<readonly [string, TomDoAviso]> = [
     'erro',
   ],
   [
-    'Aula remarcada — mas o e-mail de confirmação ao aluno NÃO saiu. Avise por outro canal; o WhatsApp, quando há número no cadastro dele, você confere em Mensagens.',
+    'Aula remarcada — mas o e-mail de confirmação NÃO saiu (em aula de casal, faltou para pelo menos um dos dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.',
     'erro',
   ],
   [

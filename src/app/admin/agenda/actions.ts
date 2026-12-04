@@ -1306,17 +1306,20 @@ async function afterReschedule(
   actorUserId: string,
 ): Promise<{ registrado: boolean; emailSaiu: boolean }> {
   const admin = createAdminClient()
-  // O e-mail sai direto, sem fila (dívida #209): a tela só o promete se TODOS os
-  // do aluno saíram. Exceção no meio deixa a tentativa contada sem o envio.
-  let tentados = 0
-  let enviados = 0
+  // O e-mail sai direto, sem fila (dívida #209): a tela só o promete se saiu para
+  // TODOS os alunos da aula. Falha de um envio não impede os seguintes.
+  let emailSaiu = false
   try {
-    await sendRescheduleEmails(admin, { newInstanceId, actorUserId }, async (email, para) => {
-      if (para === 'aluno') tentados++
-      const r = await sendEmailWithOutcome(email)
+    let enviados = 0
+    let falhas = 0
+    const semEmail = await sendRescheduleEmails(admin, { newInstanceId, actorUserId }, async (email, para) => {
+      const r = await sendEmailWithOutcome(email).catch((e: unknown) => ({ ok: false as const, error: String(e) }))
       if (!r.ok) console.error('[email de remarcação não saiu]', r.error)
-      else if (para === 'aluno') enviados++
+      if (para !== 'aluno') return
+      if (r.ok) enviados++
+      else falhas++
     })
+    emailSaiu = enviados > 0 && falhas === 0 && semEmail === 0
   } catch (err) {
     console.error('[emails de remarcação falharam]', err)
   }
@@ -1356,7 +1359,7 @@ async function afterReschedule(
   } catch (err) {
     console.error('[gcal sync pós-remarcação]', err)
   }
-  return { registrado: avisoEnfileirado, emailSaiu: tentados > 0 && enviados === tentados }
+  return { registrado: avisoEnfileirado, emailSaiu }
 }
 
 /** A frase da remarcação bem-sucedida — que promete o REGISTRO do aviso, nunca a
@@ -1370,7 +1373,7 @@ async function afterReschedule(
  *  desfecho, e que estas duas não tinham recebido. */
 function recadoDaRemarcacao(registrado: boolean, emailSaiu: boolean): string {
   if (registrado && !emailSaiu)
-    return 'Aula remarcada — mas o e-mail de confirmação ao aluno NÃO saiu. Avise por outro canal; o WhatsApp, quando há número no cadastro dele, você confere em Mensagens.'
+    return 'Aula remarcada — mas o e-mail de confirmação NÃO saiu (em aula de casal, faltou para pelo menos um dos dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.'
   return registrado
     ? 'Aula remarcada. A confirmação para o aluno fica registrada para envio por e-mail (e WhatsApp, quando há número no cadastro dele); se ela saiu, você confere em Mensagens.'
     : 'Aula remarcada — mas o aviso ao aluno NÃO foi registrado para envio. Avise por WhatsApp e confira em Mensagens.'

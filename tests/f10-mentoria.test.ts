@@ -131,7 +131,7 @@ describe('M6-4 — autocancelamento do mentorado (24h + estorno + aviso)', () =>
     const f = await bookedFixture(10 * 24)
     await sql`update contracts set status = 'ended' where id = ${f.contractId}`
     const { error } = await f.client.rpc('cancel_my_mentorship_booking', { p_booking: f.bookingId })
-    expect(error?.message).toContain('não está mais ativo')
+    expect(error?.message).toContain('contrato que não está ativo')
     const [b] = await sql`select cancelled_at from mentorship_bookings where id = ${f.bookingId}`
     expect(b.cancelled_at).toBeNull()
     const refund = await sql`
