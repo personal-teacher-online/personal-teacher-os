@@ -15,9 +15,10 @@
 // §"Capa noturna"). Este arquivo cobra as cinco coisas que fazem essa disputa
 // ser honesta:
 //
-//   1. a INCUMBENTE é o padrão — `/login` e `/recuperar-senha` sem query servem
-//      a capa noturna, e só a palavra exata `proposta` desvia;
-//   2. a INCUMBENTE não mudou um BYTE — o bloco dela nas duas rotas é comparado
+//   1. a INCUMBENTE é o padrão — `/recuperar-senha` sem query serve a capa
+//      noturna, e só a palavra exata `proposta` desvia (até 04/12/2026 valia
+//      também para `/login`);
+//   2. a INCUMBENTE não mudou um BYTE — o bloco dela é comparado
 //      contra a versão do PRÓPRIO GIT anterior ao P6 (nada de cópia escrita à
 //      mão neste arquivo, que envelhece e pode ser "consertada" junto).
 //      **A9 (29/07): há UMA exceção escrita** — o `<ResgateDoEnvio />` do

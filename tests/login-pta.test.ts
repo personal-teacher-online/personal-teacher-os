@@ -100,6 +100,10 @@ describe('login PTA · a tela é única', () => {
     expect(c.querySelector('.glass')).toBeNull()
     expect(c.querySelector('[data-visual="proposta"]')).toBeNull()
     expect(texto(c.querySelector('h1'))).toBe('Entre na sua conta')
+    // O pé do cartão: quem ainda não tem senha entra pelo convite (ADR-014).
+    expect(Array.from(c.querySelectorAll('.pta-cartao p')).map(texto)).toContain(
+      'Primeiro acesso? Use o convite.',
+    )
   })
 
   it('nenhum `?visual=` desvia mais — nem a palavra que abria a bancada', async () => {

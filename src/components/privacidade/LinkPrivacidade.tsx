@@ -1,6 +1,7 @@
-// Link discreto "Privacidade" das capas públicas (login e recuperar senha, na
-// noturna e na proposta clara). Fica FORA do `<main>` da capa, que é congelada
-// byte a byte (`tests/portal-p6-login.test.ts`): a margem negativa o puxa para
+// Link discreto "Privacidade" das capas públicas: o login da PTA (tom claro) e
+// a recuperação de senha (noturna e proposta clara). Fica FORA do `<main>` da
+// capa, que na recuperação é congelada byte a byte
+// (`tests/portal-p6-login.test.ts`): a margem negativa o puxa para
 // dentro do `py-10` do `<main>`, então ele aparece no pé da primeira tela sem
 // criar rolagem e sem nunca cobrir o formulário (o `py-10` reserva o espaço).
 import Link from 'next/link'

@@ -2440,7 +2440,7 @@ html[data-navigating] #nav-progress {
   font-size: 16px;
   line-height: 24px;
   color: var(--pta-texto);
-  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  transition: border-color var(--duration-hover) var(--ease-in-out);
 }
 
 .pta-campo::-ms-reveal {
@@ -2451,9 +2451,10 @@ html[data-navigating] #nav-progress {
   color: var(--pta-placeholder);
 }
 
+/* O foco é a borda roxa + o anel universal (`--focus-ring`, roxo nesta
+   superfície). Sem halo próprio: o Design.md proíbe um segundo anel. */
 .pta-campo:focus {
   border-color: var(--pta-roxo);
-  box-shadow: 0 0 0 3px rgb(132 47 190 / 0.18);
 }
 
 .pta-botao {
@@ -2470,18 +2471,24 @@ html[data-navigating] #nav-progress {
   font-weight: 700;
   line-height: 22px;
   color: #fff;
-  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
-}
-
-.pta-botao:hover {
-  border-color: var(--pta-roxo-hover);
-  background: var(--pta-roxo-hover);
+  transition:
+    background-color var(--duration-hover) var(--ease-in-out),
+    border-color var(--duration-hover) var(--ease-in-out);
 }
 
 .pta-link {
   color: var(--pta-roxo);
 }
 
-.pta-link:hover {
-  text-decoration: underline;
+/* Hover só em ponteiro fino (no toque o roxo escuro ficava preso) e nunca
+   durante o envio, como os `.btn-*`. */
+@media (hover: hover) and (pointer: fine) {
+  .pta-botao:hover:not(:disabled):not([data-pending]) {
+    border-color: var(--pta-roxo-hover);
+    background: var(--pta-roxo-hover);
+  }
+
+  .pta-link:hover {
+    text-decoration: underline;
+  }
 }
