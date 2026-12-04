@@ -409,13 +409,15 @@ describe('P6 · a proposta não muda nada de auth, e ninguém chega nela por lin
     }
   })
 
-  it('NENHUM link público aponta para a proposta — só ela aponta para ela mesma', () => {
+  it('NENHUM link aponta para a bancada — nem a própria proposta (desde 04/12/2026)', () => {
+    // Antes, as duas propostas apontavam uma para a outra. Com o login fora da
+    // disputa, nenhum arquivo de `src/` leva mais a `?visual=proposta`.
     const suspeitos = arquivosDe('src/').filter((arquivo) => apontaParaBancada(fonteDe(arquivo)))
-    expect(suspeitos.sort()).toEqual([...PROPOSTAS].sort())
+    expect(suspeitos).toEqual([])
 
-    // …e o que cada uma aponta é a OUTRA metade do conjunto claro, para o dono
-    // comparar login + recuperar sem cair na capa noturna no meio do caminho.
-    expect(fonteDe('src/app/recuperar-senha/proposta.tsx')).toContain('href="/login?visual=proposta"')
+    // Desde 04/12/2026 o login é tela única: a proposta de recuperar volta para
+    // `/login` puro, sem parâmetro morto.
+    expect(fonteDe('src/app/recuperar-senha/proposta.tsx')).toContain('href="/login"')
   })
 
   it('o varredor pega as três formas de escrever o link — e não pega comentário', () => {

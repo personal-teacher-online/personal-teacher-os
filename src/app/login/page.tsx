@@ -48,14 +48,14 @@ export default async function LoginPage({
               viewBox="0 0 370 78"
               preserveAspectRatio="none"
               aria-hidden="true"
-              className="absolute inset-x-0 -bottom-px h-[78px] w-full"
+              className="absolute inset-x-0 -bottom-px h-[78px] w-full text-white"
             >
               <path
                 d="M0 40 C 70 18, 120 56, 200 44 S 320 14, 370 30 L370 78 L0 78Z"
-                fill="#fff"
+                fill="currentColor"
                 fillOpacity=".18"
               />
-              <path d="M0 58 C 90 34, 160 70, 240 56 S 340 40, 370 50 L370 78 L0 78Z" fill="#fff" />
+              <path d="M0 58 C 90 34, 160 70, 240 56 S 340 40, 370 50 L370 78 L0 78Z" fill="currentColor" />
             </svg>
           </div>
 

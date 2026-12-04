@@ -9,9 +9,13 @@
 
 **Duas superfícies, um app:**
 
-- **Capa noturna (públicas)** — login, recuperar/definir senha: fundo escuro
+- **Login (desde 04/12/2026)** — tela única no molde do login do TutorBird,
+  com a identidade PTA (cartão claro, faixa azul→roxo com onda, logo PTA
+  branca, ação em roxo `#842FBE`). Tokens no bloco `[data-surface='pta']` do
+  `globals.css`; decisão do dono na PR 220.
+- **Capa noturna (públicas)** — recuperar/definir senha: fundo escuro
   `#0a0a0f` com o fog assinatura (campos gaussianos periwinkle/ciano — o shader
-  FogGL do login é INTOCÁVEL), painel de vidro, CTA em gradiente
+  FogGL é INTOCÁVEL), painel de vidro, CTA em gradiente
   roxo→turquesa. É a identidade "wow" da marca na porta de entrada.
 - **Páginas de papel (internas)** — admin, professora, portal do aluno:
   superfície clara para leitura densa (agenda, listas, fichas), referência

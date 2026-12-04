@@ -2443,12 +2443,15 @@ html[data-navigating] #nav-progress {
   transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
+.pta-campo::-ms-reveal {
+  display: none;
+}
+
 .pta-campo::placeholder {
   color: var(--pta-placeholder);
 }
 
 .pta-campo:focus {
-  outline: none;
   border-color: var(--pta-roxo);
   box-shadow: 0 0 0 3px rgb(132 47 190 / 0.18);
 }

@@ -1,10 +1,10 @@
 // A PROPOSTA DE RECUPERAR SENHA (Onda do Portal · P6 · emenda D11) — a segunda
 // metade do conjunto em disputa.
 //
-// Ela existe pelo mesmo motivo que a do login: o dono compara o CONJUNTO, não
-// uma tela. Quem entra pelo `/login?visual=proposta` e clica em "Esqueci minha
-// senha" precisa continuar na direção clara; caindo na capa noturna no meio do
-// caminho, a comparação vira uma colagem das duas.
+// Nasceu par da proposta do login, para o dono comparar o CONJUNTO. Desde
+// 04/12/2026 o login é tela única (molde TutorBird, identidade PTA) e esta
+// proposta segue sozinha na disputa da recuperação; o "Voltar para o login"
+// aponta para `/login` puro.
 //
 // A regra continua valendo: a consolidada vence por padrão, empate ou dúvida =
 // fica a consolidada. `/recuperar-senha` sem query serve a capa noturna.
@@ -58,7 +58,7 @@ export function RecuperarSenhaProposta({ estado }: { estado?: string }) {
       </form>
 
       <p className="text-center">
-        <Link href="/login?visual=proposta" className="btn-ac-ghost">
+        <Link href="/login" className="btn-ac-ghost">
           Voltar para o login
         </Link>
       </p>

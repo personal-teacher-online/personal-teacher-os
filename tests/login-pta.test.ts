@@ -145,6 +145,8 @@ describe('login PTA · o contrato com o servidor não mudou', () => {
   it('envio vazio: o navegador segura, a action não roda', async () => {
     const c = await montar(await login())
     expect(c.querySelector('form')!.hasAttribute('novalidate')).toBe(false)
+    expect(c.querySelectorAll('[data-slot="campo-erro"]')).toHaveLength(0)
+    expect(c.querySelectorAll('[data-slot="campo"]')).toHaveLength(0)
     await enviar(c)
     expect(acoes.chamadas).toHaveLength(0)
   })
@@ -153,6 +155,10 @@ describe('login PTA · o contrato com o servidor não mudou', () => {
     const c = await montar(await login())
     expect(texto(c.querySelector('label[for="email"]'))).toBe('E-mail')
     expect(texto(c.querySelector('label[for="password"]'))).toBe('Senha')
+    const ph = Array.from(c.querySelectorAll('form input:not([type="hidden"])')).map((i) =>
+      i.getAttribute('placeholder'),
+    )
+    expect(ph).toEqual(['E-mail', 'Senha'])
   })
 })
 
@@ -189,7 +195,8 @@ describe('login PTA · o olho da senha', () => {
     await act(async () => olho.click())
     expect(campo.getAttribute('type')).toBe('text')
     expect(olho.getAttribute('aria-pressed')).toBe('true')
-    expect(olho.getAttribute('aria-label')).toBe('Esconder senha')
+    // rótulo fixo + aria-pressed: o leitor de tela diz "Mostrar senha, pressionado"
+    expect(olho.getAttribute('aria-label')).toBe('Mostrar senha')
 
     await act(async () => olho.click())
     expect(campo.getAttribute('type')).toBe('password')
