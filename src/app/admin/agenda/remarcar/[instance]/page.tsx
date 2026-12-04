@@ -31,12 +31,11 @@
 // O QUE NÃO MUDA: A CLASSIFICAÇÃO NÃO É UM PORTÃO PARA O ADMIN
 // ══════════════════════════════════════════════════════════════════════════════
 // No portal, `sem_saldo`/`fora_do_aviso` FECHAM a tela — o aluno não tem como
-// passar. Aqui não fecham nada, e isso é desenho, não descuido: a admin tem
-// CORTESIA (não consome franquia nem reposição) e FURAR ANTECEDÊNCIA (combinado
-// com a professora), que são exatamente as duas saídas que aquelas recusas
-// nomeiam. Esconder o caminho transformaria uma decisão comercial dela numa
-// trava de tela. O que a página faz é DIZER o que aconteceria agora, e dizer
-// junto qual das duas chaves resolve.
+// passar. Aqui não fecham nada, e isso é desenho, não descuido: sem saldo, a
+// admin tem a CORTESIA (não consome franquia nem reposição), e esconder o caminho
+// transformaria uma decisão comercial dela numa trava de tela. O que a página faz
+// é DIZER o que aconteceria agora. `fora_do_aviso` não tem chave que resolva: o
+// FURAR ANTECEDÊNCIA vale só para o horário de destino, e a frase diz isso.
 //
 // ── O MOTIVO DA CORTESIA NÃO MORA NA URL (Sol · rodada 2 do A4, grave 6) ────
 // O bloco de opções era um `<form method="get">`: "Aplicar" escrevia
@@ -115,7 +114,7 @@ function fraseDoEfeito(p: {
     case 'sem_saldo':
       return 'Remarcando agora: o banco RECUSA — a franquia do mês acabou e o aluno não tem reposição. Marque a remarcação como cortesia para não cobrar nada dele.'
     case 'fora_do_aviso':
-      return `Remarcando agora: o banco RECUSA — a aula está a menos de ${plural(p.minNoticeHours, 'hora', 'horas')} do começo. Se foi combinado com a professora, ligue "furar antecedência" nas opções.`
+      return `Remarcando agora: o banco RECUSA — a aula está a menos de ${plural(p.minNoticeHours, 'hora', 'horas')} do começo, e nem cortesia nem "furar antecedência" mudam isso.`
     case 'contrato_inativo':
       return 'Remarcando agora: o banco RECUSA — o contrato do aluno não está ativo (pausado ou encerrado). Retome o contrato na ficha dele antes de remarcar.'
     case 'nao_remarcavel':
@@ -193,8 +192,15 @@ function escolhasOcultas({
       {cortesia && <input type="hidden" name="cortesia" value="1" />}
       {/* o motivo viaja SEMPRE (mesmo com a cortesia desligada): é ele que
           sobrevive ao erro pelo cookie, e a RPC só o recebe quando `cortesia`
-          está ligada (`bookExtras`) */}
-      <input type="hidden" name="motivo" value={motivo} />
+          está ligada (`bookExtras`). Obrigatório e vazio (o cookie vive 60 s e
+          escolher horário remonta a tela), vira campo aqui, no próprio envio */}
+      {!motivo && (cortesia || quem === 'escola') ? (
+        <Field label="Motivo (obrigatório)">
+          <input name="motivo" required placeholder="ex.: imprevisto nosso" className={input} />
+        </Field>
+      ) : (
+        <input type="hidden" name="motivo" value={motivo} />
+      )}
       {furar && <input type="hidden" name="furar" value="1" />}
       {escolha && <input type="hidden" name="escolha" value={escolha} />}
     </>
@@ -312,7 +318,7 @@ export default async function RemarcarAdminPage({
   )
   const efeito = quem === 'escola' && !recusaQueValeParaTodos
     ? 'Remarcando agora: A ESCOLA PEDIU — não consome franquia nem reposição do aluno. O texto do aviso para ele é o de mudança pedida pela escola.'
-    : isCortesia
+    : isCortesia && !recusaQueValeParaTodos
     ? `Remarcando agora: CORTESIA — não consome franquia nem reposição do aluno (cortesias deste contrato no mês: ${cortesiasNoMes ?? 0}).`
     : fraseDoEfeito({
         efeito: preview.dado?.efeito ?? '',
@@ -447,14 +453,14 @@ export default async function RemarcarAdminPage({
             dizer isso aqui do que deixá-la descobrir no envio. */}
         {isCortesia && !motivo && quem !== 'escola' && (
           <p className="px-5 pb-5 text-sm font-medium text-ink-900">
-            A cortesia precisa de um motivo — escreva-o acima e toque em Aplicar. Sem ele, o sistema
-            recusa a remarcação.
+            A cortesia precisa de um motivo — escreva-o acima e toque em Aplicar, ou no próprio
+            envio. Sem ele, o sistema recusa a remarcação.
           </p>
         )}
         {quem === 'escola' && !motivo && (
           <p className="px-5 pb-5 text-sm font-medium text-ink-900">
             Quando a escola pede a mudança, o motivo é obrigatório — escreva-o acima e toque em
-            Aplicar. Sem ele, o sistema recusa a remarcação.
+            Aplicar, ou no próprio envio. Sem ele, o sistema recusa a remarcação.
           </p>
         )}
         {quem === 'escola' && isCortesia && (
@@ -515,7 +521,7 @@ export default async function RemarcarAdminPage({
                 tocar em Aplicar. O horário escolhido fica guardado.
               </p>
             ) : escolhida.windowId ? (
-              <form action={adminBookWindowAction}>
+              <form action={adminBookWindowAction} className="flex flex-col items-start gap-3">
                 <input type="hidden" name="instance_id" value={inst.id} />
                 <input type="hidden" name="window_id" value={escolhida.windowId} />
                 {escolhasOcultas({ motivo, cortesia: isCortesia, furar: isFurar, quem, escolha })}
@@ -524,7 +530,7 @@ export default async function RemarcarAdminPage({
                 </button>
               </form>
             ) : (
-              <form action={adminRescheduleNewTimeAction}>
+              <form action={adminRescheduleNewTimeAction} className="flex flex-col items-start gap-3">
                 <input type="hidden" name="instance_id" value={inst.id} />
                 <input type="hidden" name="teacher_id" value={inst.teacher_id} />
                 <input type="hidden" name="local_date" value={civilDaEscolhida.toFormat('yyyy-LL-dd')} />

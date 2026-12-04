@@ -24,6 +24,7 @@ import {
   type ItemDoPortal,
 } from '@/components/portal/nav'
 import { tomDoAviso, type TomDoAviso } from '@/lib/kit/tom-do-aviso'
+import { temMentoriaAtiva } from '@/lib/portal/data'
 
 const de = (href: string): ItemDoPortal =>
   [...ITENS_BASE, ITEM_MENTORIA].find((i) => i.href === href) ?? (() => { throw new Error(`sem item ${href}`) })()
@@ -95,6 +96,34 @@ describe('itensDoPortal', () => {
     ])
     // 5 itens continuam cabendo na barra de polegar (por isso não há "Mais").
     expect(itensDoPortal(true)).toHaveLength(5)
+  })
+})
+
+describe('temMentoriaAtiva (roda em toda página do portal)', () => {
+  it.each([
+    ['sem contrato de mentoria', [], false],
+    ['com contrato de mentoria ativo', [{ status: 'active' }], true],
+  ])('%s: uma leitura só', async (_caso, data, esperado) => {
+    const leituras: string[] = []
+    const cliente = {
+      from: (tabela: string) => {
+        leituras.push(tabela)
+        const consulta = {
+          select: () => consulta,
+          eq: () => consulta,
+          limit: () => consulta,
+          maybeSingle: () => consulta,
+          then: (ok: (r: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok),
+        }
+        return consulta
+      },
+      rpc: async (fn: string) => {
+        leituras.push(fn)
+        return { data: [], error: null }
+      },
+    }
+    expect(await temMentoriaAtiva(cliente as never)).toBe(esperado)
+    expect(leituras).toEqual(['contracts'])
   })
 })
 
@@ -274,6 +303,7 @@ const RECADOS_DO_PORTAL: ReadonlyArray<readonly [string, TomDoAviso]> = [
   ['Esse horário conflita com outra aula da professora — escolha outro.', 'erro'],
   ['Esse horário encosta num horário que a professora abriu para reposição — escolha outro.', 'erro'],
   ['Esse horário está perto demais — escolha um com mais antecedência ou «…».', 'erro'],
+  ['A administração remarca pela Agenda do painel, onde diz quem pediu a mudança.', 'erro'],
   ['Não foi possível concluir: «…»', 'erro'],
   // As TRÊS formas do recado de remarcação (P4 · E1): o preview é consultivo e a
   // via pode trocar entre o render e o clique, então quem conta o desfecho é o
@@ -292,6 +322,7 @@ const RECADOS_DO_PORTAL: ReadonlyArray<readonly [string, TomDoAviso]> = [
   ['Presença confirmada — até lá! ✓', 'sucesso'],
   // ---- mentoria ----
   ['Faltam menos de 24h para o encontro — «…» para resolver isso junto.', 'erro'],
+  ['Esta reserva é de um contrato que não está ativo — «…» para resolver isso junto.', 'erro'],
   ['Reserva cancelada — seu crédito voltou. ✓', 'sucesso'],
   ['Essa data acabou de lotar — escolha outra.', 'erro'],
   ['Sua próxima mentoria ainda não está liberada.', 'erro'],
@@ -752,6 +783,10 @@ const RECADOS_DA_AGENDA: ReadonlyArray<readonly [string, TomDoAviso]> = [
   // (o nome da TELA; "Mensagens" é o rótulo do menu).
   [
     'Aula remarcada — mas o aviso ao aluno NÃO foi registrado para envio. Avise por WhatsApp e confira em Mensagens.',
+    'erro',
+  ],
+  [
+    'Aula remarcada — mas não deu para confirmar que o e-mail saiu (em aula de casal, para os dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.',
     'erro',
   ],
   [

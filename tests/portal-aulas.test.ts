@@ -386,6 +386,12 @@ describe('a ponte de nonce morreu nas telas de aula (ADR-025)', () => {
     expect(acoes).toContain('export async function bookWindowAction')
   })
 
+  it('a recusa de quem não disse quem pediu a mudança não chega crua à tela', () => {
+    expect(fonteDe('src/app/portal/actions.ts')).toMatch(
+      /m\.includes\('informe quem pediu a mudança'\)\s*\? 'A administração remarca pela Agenda do painel/,
+    )
+  })
+
   /* E1 — o recado conta a VIA que o banco registrou.
    *
    * A prova de que a via troca (casal em duas abas) é de integração e mora em

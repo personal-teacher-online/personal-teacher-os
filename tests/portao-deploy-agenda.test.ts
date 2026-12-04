@@ -150,8 +150,30 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/lib/auth/admin', () => ({ requireAdminId: async () => 'admin-de-teste' }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }))
-vi.mock('@/lib/email/notify', () => ({ sendRescheduleEmails: async () => {} }))
-vi.mock('@/lib/email/send', () => ({ sendEmail: async () => {}, sendEmailWithOutcome: async () => {} }))
+// Os e-mails da remarcação: quem recebe, quem ficou sem endereço e quais falham.
+const correio = vi.hoisted(() => ({
+  para: [] as Array<'aluno' | 'professora'>,
+  semEmail: 0,
+  desfechos: [] as Array<{ ok: boolean; error?: string } | Error>,
+}))
+vi.mock('@/lib/email/notify', () => ({
+  sendRescheduleEmails: async (
+    _admin: unknown,
+    _opts: unknown,
+    send: (email: unknown, para: 'aluno' | 'professora') => Promise<void>,
+  ) => {
+    for (const para of correio.para) await send({}, para)
+    return correio.semEmail
+  },
+}))
+vi.mock('@/lib/email/send', () => ({
+  sendEmail: async () => {},
+  sendEmailWithOutcome: async () => {
+    const d = correio.desfechos.shift()!
+    if (d instanceof Error) throw d
+    return d
+  },
+}))
 vi.mock('@/lib/google/sync', () => ({
   syncTeacherCalendarSoon: () => {},
   googleBusyForTeacher: async () => ({ status: 'indisponivel' as const }),
@@ -1021,6 +1043,45 @@ describe('portão · Remarcar: cortesia/furar/motivo sobrevivem ao erro e valem 
     expect(args.p_bypass_lead).toBe(true)
     // #192: pedido do aluno + cortesia continua sendo "o aluno pediu" para o banco
     expect(args.p_requested_by).toBe('student')
+  })
+
+  it.each([
+    ['saiu', ['aluno'], 0, [{ ok: true }], true],
+    ['o provedor recusou', ['aluno'], 0, [{ ok: false, error: 'x' }], false],
+    ['o envio lançou exceção', ['aluno'], 0, [new Error('tempo esgotado')], false],
+    ['só o da professora falhou', ['aluno', 'professora'], 0, [{ ok: true }, { ok: false, error: 'x' }], true],
+    ['um do casal está sem e-mail', ['aluno'], 1, [{ ok: true }], false],
+    ['ninguém tem e-mail', [], 1, [], false],
+  ] as const)('o recado da remarcação só promete o e-mail que saiu: %s', async (_caso, para, semEmail, desfechos, promete) => {
+    correio.para = [...para]
+    correio.semEmail = semEmail
+    correio.desfechos = [...desfechos]
+    const { reserva } = await paginaDoRemarcar({ quem: 'aluno' })
+    mock.respostaRpc = { data: 'nova-1', error: null }
+    await rodar(adminBookWindowAction, envioDoForm(reserva))
+    if (promete) expect(frase()).toContain('fica registrada para envio por e-mail')
+    else expect(frase()).toContain('não deu para confirmar que o e-mail saiu')
+  })
+
+  it('o motivo que o cookie já perdeu volta como campo no próprio envio', async () => {
+    // a dona leva mais de 60 s até escolher o horário: a URL lembra "a escola", o motivo sumiu
+    pote.delete(RASCUNHO_COOKIE)
+    const { reserva } = await paginaDoRemarcar({ quem: 'escola' })
+    const campos = [...percorrer(reserva)].filter((el) => el.props.name === 'motivo')
+    expect(campos).toHaveLength(1)
+    expect(campos[0].props.type).not.toBe('hidden')
+    expect(campos[0].props.required).toBe(true)
+  })
+
+  it('a cortesia não é anunciada quando o banco vai recusar a remarcação', async () => {
+    semearRemarcar()
+    const [efeito] = mock.respostasRpc.preview_reschedule_effect.data as Record<string, unknown>[]
+    mock.respostasRpc.preview_reschedule_effect = { data: [{ ...efeito, efeito: 'fora_do_aviso' }] }
+    const arvore: unknown = await RemarcarPage({
+      params: Promise.resolve({ instance: 'aula-1' }),
+      searchParams: Promise.resolve({ quem: 'escola', cortesia: '1' }),
+    })
+    expect(textoDe([...percorrer(arvore)][0])).not.toContain('Remarcando agora: CORTESIA')
   })
 
   it('VARREDOR: só o que NÃO é dado de pessoa fica na URL — e quem decide é o servidor', async () => {

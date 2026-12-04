@@ -95,9 +95,11 @@ interface FatosDoDespacho {
   /** #121: a geração do link já estourou o tempo limite nesta rodada; o resto
    *  dela vai com o botão comum, sem esperar de novo */
   linkSemResposta: boolean
-  /** #121: a leitura do usuário já estourou o tempo limite nesta rodada; o resto
-   *  dela fica pendente, sem esperar de novo */
+  /** #121: a leitura do usuário estourou o tempo limite também na repetição; o
+   *  resto da rodada fica pendente, sem esperar de novo */
   usuarioSemResposta: boolean
+  /** a única repetição da leitura do usuário que a rodada permite já foi usada */
+  usuarioRepetido: boolean
 }
 
 interface OutboxRow {
@@ -505,6 +507,7 @@ export async function dispatchOutbox(
     tempoLimiteDoGoTrueMs: opts.tempoLimiteDoGoTrueMs ?? TEMPO_LIMITE_DO_GOTRUE_MS,
     linkSemResposta: false,
     usuarioSemResposta: false,
+    usuarioRepetido: false,
   }
   // A reserva vence em 10 min; uma rodada longa (fila acumulada, provedor lento)
   // não processa linha cuja reserva já pode ter vencido e sido pega por outra
@@ -740,12 +743,19 @@ async function dispatchRow(
   // limite. Sem o usuário não há nome nem e-mail: a linha fica pendente, antes
   // de qualquer tentativa abrir, e o resto da rodada nem chama.
   if (fatos.usuarioSemResposta) return fail(LOGIN_SEM_RESPOSTA)
-  const lido = await comTempoLimite(admin.auth.admin.getUserById(profileId), fatos.tempoLimiteDoGoTrueMs)
+  // Uma resposta lenta isolada não segura os avisos de todos: a rodada repete UMA
+  // leitura, e só uma (a espera não se acumula aviso após aviso).
+  const lerUsuario = () => comTempoLimite(admin.auth.admin.getUserById(profileId), fatos.tempoLimiteDoGoTrueMs)
+  let lido = await lerUsuario()
+  if (lido === ESTOUROU && !fatos.usuarioRepetido) {
+    fatos.usuarioRepetido = true
+    lido = await lerUsuario()
+  }
   if (lido === ESTOUROU) {
     fatos.usuarioSemResposta = true
     fatos.linkSemResposta = true
     console.error(
-      `[outbox] ${row.id}: o GoTrue não devolveu o usuário em ${fatos.tempoLimiteDoGoTrueMs} ms; ` +
+      `[outbox] ${row.id}: o GoTrue não devolveu o usuário em ${fatos.tempoLimiteDoGoTrueMs} ms, já gasta a repetição da rodada; ` +
         'o resto da rodada fica pendente',
     )
     return fail(LOGIN_SEM_RESPOSTA)

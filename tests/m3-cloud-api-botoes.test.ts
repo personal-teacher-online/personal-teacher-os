@@ -707,8 +707,8 @@ describe('#116 · 7. o aviso de crédito vencendo entra logado na tela de crédi
     })
     // a rodada termina (sem a correção, fica presa no primeiro aviso)
     expect(Date.now() - inicio).toBeLessThan(3_000)
-    // com o GoTrue sem resposta, o aviso seguinte nem chama: uma espera só
-    expect(ler).toHaveBeenCalledTimes(1)
+    // duas tentativas no primeiro aviso; com as duas sem resposta, o seguinte nem chama
+    expect(ler).toHaveBeenCalledTimes(2)
     expect(gerar).not.toHaveBeenCalled()
     expect(chamadas).toHaveLength(0)
     expect(r.pendingError).toBe(2)
@@ -720,6 +720,22 @@ describe('#116 · 7. o aviso de crédito vencendo entra logado na tela de crédi
       expect(l.error).toBe('serviço de login sem resposta; a próxima rodada tenta de novo')
     }
   }, 10_000)
+
+  it('uma leitura lenta isolada do usuário não segura a rodada: a segunda tentativa resolve e os avisos saem', async () => {
+    await linhaDeCredito('whatsapp', 'lento:a')
+    await linhaDeCredito('whatsapp', 'lento:b')
+    // só a PRIMEIRA chamada pendura; as seguintes vão ao GoTrue de verdade
+    vi.spyOn(servico.auth.admin, 'getUserById').mockImplementationOnce(() => new Promise<never>(() => {}))
+    const chamadas = metaSimulada()
+    const r = await dispatchOutbox(servico, { whatsapp: cloudApiChannel(CONFIG) }, {
+      keyLike: `${PREFIXO}credito:lento:%`,
+      now: MEIO_DIA(),
+      atendimentoUrl: ATENDIMENTO,
+      tempoLimiteDoGoTrueMs: 2_000,
+    })
+    expect(r.sent).toBe(2)
+    expect(chamadas).toHaveLength(2)
+  }, 15_000)
 
   it('por e-mail o mesmo aviso não gera link logado (ADR-014)', async () => {
     const id = await linhaDeCredito('email', 'email')

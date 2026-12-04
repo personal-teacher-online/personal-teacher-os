@@ -767,7 +767,11 @@ export async function encontrosReservados(client: SupabaseClient): Promise<Leitu
  *  Falha de leitura = sem aba — a barra do polegar não é lugar de anunciar
  *  incidente, e quem entrar em `/portal/mentoria` mesmo assim lê o aviso lá. */
 export async function temMentoriaAtiva(client: SupabaseClient): Promise<boolean> {
-  if ((await contratoDeMentoriaAtivo(client)).contrato !== null) return true
+  // Roda no layout, em toda página: UMA leitura resolve quem tem contrato ativo e
+  // quem nunca teve mentoria. Só contrato encerrado pede as reservas.
+  const { data, error } = await client.from('contracts').select('status').eq('contract_type', 'mentorship')
+  if (data?.some((c) => c.status === 'active')) return true
+  if (!error && data.length === 0) return false
   // #118: o contrato terminou, mas um encontro reservado ainda não aconteceu.
   // A aba continua, porque a página mostra esse encontro (com o link da sala).
   const { dado, erro } = await encontrosReservados(client)
