@@ -2,6 +2,12 @@
 //
 // P6 · D11 — A DISPUTA DO LOGIN, provada no DOM.
 //
+// **04/12/2026 — o LOGIN saiu da disputa.** O dono trocou a tela oficial de
+// `/login` direto pelo login no molde do TutorBird (identidade PTA); a capa
+// noturna e a proposta clara do login morreram juntas, como o combinado do D11
+// previa. O que este arquivo cobra hoje vale só para `/recuperar-senha`, que
+// segue em disputa. O contrato do login novo mora em `tests/login-pta.test.ts`.
+//
 // O dono autorizou uma proposta nova de porta de entrada na direção do site
 // reestruturado, e escreveu a regra do desempate: a capa noturna consolidada
 // segue em produção e **vence por padrão** — empate ou dúvida = fica a
@@ -9,9 +15,10 @@
 // §"Capa noturna"). Este arquivo cobra as cinco coisas que fazem essa disputa
 // ser honesta:
 //
-//   1. a INCUMBENTE é o padrão — `/login` e `/recuperar-senha` sem query servem
-//      a capa noturna, e só a palavra exata `proposta` desvia;
-//   2. a INCUMBENTE não mudou um BYTE — o bloco dela nas duas rotas é comparado
+//   1. a INCUMBENTE é o padrão — `/recuperar-senha` sem query serve a capa
+//      noturna, e só a palavra exata `proposta` desvia (até 04/12/2026 valia
+//      também para `/login`);
+//   2. a INCUMBENTE não mudou um BYTE — o bloco dela é comparado
 //      contra a versão do PRÓPRIO GIT anterior ao P6 (nada de cópia escrita à
 //      mão neste arquivo, que envelhece e pode ser "consertada" junto).
 //      **A9 (29/07): há UMA exceção escrita** — o `<ResgateDoEnvio />` do
@@ -72,7 +79,6 @@ vi.mock('@/app/login/actions', () => ({
   requestPasswordReset: acoes.requestPasswordReset,
 }))
 
-const { default: LoginPage } = await import('@/app/login/page')
 const { default: RecuperarSenhaPage } = await import('@/app/recuperar-senha/page')
 
 // O jsdom não implementa `matchMedia`, e o `FogGL` da capa consolidada pergunta
@@ -115,8 +121,6 @@ beforeEach(() => {
 
 afterEach(desmontar)
 
-const login = (q: { erro?: string; next?: string; visual?: string } = {}) =>
-  LoginPage({ searchParams: Promise.resolve(q) })
 const recuperar = (q: { estado?: string; visual?: string } = {}) =>
   RecuperarSenhaPage({ searchParams: Promise.resolve(q) })
 
@@ -202,12 +206,6 @@ async function enviar(c: HTMLElement, valores: Record<string, string> = {}) {
 /* -------------------------------------------------------------------------- */
 
 describe('P6 · a capa consolidada vence por padrão', () => {
-  it('/login sem query nenhuma serve a capa noturna', async () => {
-    const c = await montar(await login())
-    expect(ehConsolidada(c)).toBe(true)
-    expect(c.querySelector('main')?.className).toContain('bg-bg-900')
-  })
-
   it('/recuperar-senha sem query nenhuma serve a capa noturna', async () => {
     const c = await montar(await recuperar())
     expect(ehConsolidada(c)).toBe(true)
@@ -215,7 +213,7 @@ describe('P6 · a capa consolidada vence por padrão', () => {
 
   it('só a palavra EXATA `proposta` desvia — qualquer outro valor cai na incumbente', async () => {
     for (const visual of ['', 'nova', 'Proposta', 'proposta ', 'clara', 'noturna']) {
-      const c = await montar(await login({ visual }))
+      const c = await montar(await recuperar({ visual }))
       expect(ehConsolidada(c), `?visual=${visual}`).toBe(true)
       await desmontar()
     }
@@ -227,22 +225,6 @@ describe('P6 · a capa consolidada vence por padrão', () => {
 /* -------------------------------------------------------------------------- */
 
 describe('P6 · a proposta aparece em ?visual=proposta', () => {
-  it('/login?visual=proposta é a direção clara: papel, cartão do kit, sem fog', async () => {
-    const c = await montar(await login({ visual: 'proposta' }))
-    expect(ehProposta(c)).toBe(true)
-    const main = c.querySelector('main')!
-    expect(main.className).toContain('bg-paper-50')
-    // A superfície é DECLARADA: é o que troca o anel de foco global do turquesa
-    // da noite (1,75:1 sobre branco — invisível) para o periwinkle da marca.
-    expect(main.getAttribute('data-surface')).toBe('paper')
-    // o cartão do kit (`.panel-tb`) e o fio-assinatura da moldura do portal
-    expect(c.querySelector('.panel-tb')).not.toBeNull()
-    expect(c.querySelector('.brand-thread')).not.toBeNull()
-    // a ação veste o acento periwinkle do kit, não o gradiente da noite
-    expect(c.querySelector('form button[type="submit"]')?.className).toContain('btn-ac')
-    expect(c.querySelector('.btn-cta')).toBeNull()
-  })
-
   it('/recuperar-senha?visual=proposta idem', async () => {
     const c = await montar(await recuperar({ visual: 'proposta' }))
     expect(ehProposta(c)).toBe(true)
@@ -256,32 +238,6 @@ describe('P6 · a proposta aparece em ?visual=proposta', () => {
 /* -------------------------------------------------------------------------- */
 
 describe('P6 · paridade de formulário entre as duas capas', () => {
-  it('login: os mesmos campos, na mesma ordem, com o mesmo contrato', async () => {
-    const noturna = assinaturaDoForm(await montar(await login()))
-    await desmontar()
-
-    const clara = assinaturaDoForm(await montar(await login({ visual: 'proposta' })))
-
-    // O varredor está olhando de verdade (e não devolvendo lista vazia).
-    expect(noturna).toEqual([
-      'email|email|obrigatório|email',
-      'password|password|obrigatório|current-password',
-    ])
-    expect(clara).toEqual(noturna)
-  })
-
-  it('login: o `next` escondido viaja igual nas duas (deep link do aviso)', async () => {
-    const noturna = assinaturaDoForm(await montar(await login({ next: '/portal/aulas' })))
-    await desmontar()
-
-    const clara = assinaturaDoForm(
-      await montar(await login({ next: '/portal/aulas', visual: 'proposta' })),
-    )
-    expect(noturna[0]).toBe('next|hidden|opcional|-')
-    expect(clara).toEqual(noturna)
-    expect(caixa!.querySelector('input[name="next"]')?.getAttribute('value')).toBe('/portal/aulas')
-  })
-
   it('recuperar-senha: o mesmo campo', async () => {
     const noturna = assinaturaDoForm(await montar(await recuperar()))
     await desmontar()
@@ -302,38 +258,6 @@ describe('P6 · a ação EFETIVA do botão de envio é a mesma nas duas capas', 
    * chama a função de `<form action={fn}>` com o `FormData` do navegador, então
    * o dublê registra QUAL função rodou e COM QUE dados.
    */
-  it('login: o mesmo dublê recebe o mesmo FormData nas duas capas', async () => {
-    const dados = { next: '/portal/aulas', email: 'aluna@exemplo.com', password: 'segredo-1' }
-
-    const b1 = await enviar(
-      await montar(await login({ next: '/portal/aulas' })),
-      { email: dados.email, password: dados.password },
-    )
-    expect(b1.hasAttribute('formaction')).toBe(false)
-    const noturna = [...acoes.chamadas]
-    await desmontar()
-    acoes.chamadas.length = 0
-
-    const b2 = await enviar(
-      await montar(await login({ next: '/portal/aulas', visual: 'proposta' })),
-      { email: dados.email, password: dados.password },
-    )
-    expect(b2.hasAttribute('formaction')).toBe(false)
-    const clara = [...acoes.chamadas]
-
-    expect(noturna).toEqual([
-      {
-        qual: 'signInWithPassword',
-        dados: [
-          ['next', '/portal/aulas'],
-          ['email', 'aluna@exemplo.com'],
-          ['password', 'segredo-1'],
-        ],
-      },
-    ])
-    expect(clara).toEqual(noturna)
-  })
-
   it('recuperar-senha: idem, e é a OUTRA action', async () => {
     const b1 = await enviar(await montar(await recuperar()), { email: 'aluna@exemplo.com' })
     expect(b1.hasAttribute('formaction')).toBe(false)
@@ -359,25 +283,6 @@ describe('P6 · a ação EFETIVA do botão de envio é a mesma nas duas capas', 
 /* -------------------------------------------------------------------------- */
 
 describe('P6 · paridade de CÓPIA, palavra por palavra', () => {
-  it('login: título, subtítulo, rótulos, placeholders, botão e link', async () => {
-    const noturna = copiaDe(await montar(await login()))
-    await desmontar()
-    const clara = copiaDe(await montar(await login({ visual: 'proposta' })))
-
-    // Âncora literal: prova que o extrator está lendo a tela, e não devolvendo
-    // dois objetos vazios iguais.
-    expect(noturna).toEqual({
-      titulo: 'Bem-vindo de volta',
-      subtitulo: 'Entre para ver suas aulas.',
-      rotulos: ['E-mail', 'Senha'],
-      placeholders: ['voce@exemplo.com', ''],
-      enviar: 'Entrar',
-      links: ['Esqueci minha senha', 'Privacidade'],
-      recados: [],
-    })
-    expect(clara).toEqual(noturna)
-  })
-
   it('recuperar-senha: idem', async () => {
     const noturna = copiaDe(await montar(await recuperar()))
     await desmontar()
@@ -393,23 +298,6 @@ describe('P6 · paridade de CÓPIA, palavra por palavra', () => {
       recados: [],
     })
     expect(clara).toEqual(noturna)
-  })
-
-  it('os dois estados de erro do login dizem a MESMA coisa, INTEIRA, nas duas capas', async () => {
-    const esperado: Record<string, string> = {
-      credenciais:
-        'E-mail ou senha incorretos. Se você ainda não criou sua senha, use “Esqueci minha senha” abaixo.',
-      'link-invalido':
-        'Este link expirou ou já foi usado. Entre com sua senha ou peça um novo em “Esqueci minha senha”.',
-    }
-    for (const erro of Object.keys(esperado)) {
-      const noturna = copiaDe(await montar(await login({ erro })))
-      await desmontar()
-      const clara = copiaDe(await montar(await login({ erro, visual: 'proposta' })))
-      expect(noturna.recados, erro).toEqual([esperado[erro]])
-      expect(clara, erro).toEqual(noturna)
-      await desmontar()
-    }
   })
 
   it('recuperar-senha: os dois estados dizem a mesma coisa, INTEIRA, nas duas capas', async () => {
@@ -438,10 +326,7 @@ describe('P6 · a validação do envio vazio também é a mesma', () => {
    * achando que comparava uma. A proposta voltou à validação nativa; este teste
    * é o cinto.
    */
-  for (const [nome, tela] of [
-    ['login', login],
-    ['recuperar-senha', recuperar],
-  ] as const) {
+  for (const [nome, tela] of [['recuperar-senha', recuperar]] as const) {
     it(`${nome}: nas duas capas o navegador segura o envio e a action não roda`, async () => {
       for (const visual of [undefined, 'proposta']) {
         const c = await montar(await tela({ visual }))
@@ -488,7 +373,7 @@ function arquivosDe(dir: string): string[] {
   return achados
 }
 
-const PROPOSTAS = ['src/app/login/proposta.tsx', 'src/app/recuperar-senha/proposta.tsx']
+const PROPOSTAS = ['src/app/recuperar-senha/proposta.tsx']
 
 /**
  * As três formas de levar alguém à bancada que valem varrer.
@@ -525,16 +410,19 @@ describe('P6 · a proposta não muda nada de auth, e ninguém chega nela por lin
     }
   })
 
-  it('NENHUM link público aponta para a proposta — só ela aponta para ela mesma', () => {
-    const suspeitos = arquivosDe('src/').filter((arquivo) => apontaParaBancada(fonteDe(arquivo)))
-    expect(suspeitos.sort()).toEqual([...PROPOSTAS].sort())
+  it('NENHUM link aponta para a bancada — nem a própria proposta (desde 04/12/2026)', () => {
+    // Antes, as duas propostas apontavam uma para a outra. Com o login fora da
+    // disputa, nenhum arquivo de `src/` leva mais a `?visual=proposta`.
+    // Âncora: a varredura enxerga arquivos reais (lista vazia não prova nada).
+    const todos = arquivosDe('src/')
+    expect(todos).toContain('src/app/recuperar-senha/proposta.tsx')
+    expect(fonteDe('src/app/recuperar-senha/proposta.tsx')).toContain('href="/login"')
+    const suspeitos = todos.filter((arquivo) => apontaParaBancada(fonteDe(arquivo)))
+    expect(suspeitos).toEqual([])
 
-    // …e o que cada uma aponta é a OUTRA metade do conjunto claro, para o dono
-    // comparar login + recuperar sem cair na capa noturna no meio do caminho.
-    expect(fonteDe('src/app/login/proposta.tsx')).toContain(
-      'href="/recuperar-senha?visual=proposta"',
-    )
-    expect(fonteDe('src/app/recuperar-senha/proposta.tsx')).toContain('href="/login?visual=proposta"')
+    // Desde 04/12/2026 o login é tela única: a proposta de recuperar volta para
+    // `/login` puro, sem parâmetro morto.
+    expect(fonteDe('src/app/recuperar-senha/proposta.tsx')).toContain('href="/login"')
   })
 
   it('o varredor pega as três formas de escrever o link — e não pega comentário', () => {
@@ -700,7 +588,7 @@ function importsQueDesenham(fonte: string): string[] {
     .filter((linha) => MODULOS_QUE_DESENHAM.some((m) => linha.includes(`'${m}'`)))
 }
 
-const ROTAS_CONGELADAS = ['src/app/login/page.tsx', 'src/app/recuperar-senha/page.tsx']
+const ROTAS_CONGELADAS = ['src/app/recuperar-senha/page.tsx']
 
 describe('P6 · a capa consolidada continua BYTE A BYTE', () => {
   for (const arquivo of ROTAS_CONGELADAS) {

@@ -9,10 +9,15 @@
 
 **Duas superfícies, um app:**
 
-- **Capa noturna (públicas)** — login, recuperar/definir senha: fundo escuro
+- **Login (desde 04/12/2026)** — tela única no molde do login do TutorBird,
+  com a identidade PTA (cartão claro, faixa azul→roxo com onda, logo PTA
+  branca, ação em roxo `#842FBE`). Tokens no bloco `[data-surface='pta']` do
+  `globals.css`; decisão do dono na PR 220.
+- **Capa noturna (públicas)** — recuperar/definir senha: fundo escuro
   `#0a0a0f` com o fog assinatura (campos gaussianos periwinkle/ciano — o shader
-  FogGL do login é INTOCÁVEL), painel de vidro, CTA em gradiente
-  roxo→turquesa. É a identidade "wow" da marca na porta de entrada.
+  FogGL é INTOCÁVEL), painel de vidro, CTA em gradiente
+  roxo→turquesa. É a identidade "wow" da marca nas telas de senha (a porta
+  de entrada, o login, passou à superfície PTA em 04/12/2026).
 - **Páginas de papel (internas)** — admin, professora, portal do aluno:
   superfície clara para leitura densa (agenda, listas, fichas), referência
   Google Agenda. A identidade noturna sobrevive na MOLDURA: trilho/faixa de
@@ -30,7 +35,8 @@ raios/sombras.
 > periwinkle. Onde se lê "roxo" abaixo, leia "o acento da marca sobre papel".
 > A `PALETA_OFICIAL` não mudou: o roxo `#B35BD9` segue sendo fato da marca na
 > CAPA NOTURNA, no fio-assinatura e nos e-mails — o que morreu foi roxo
-> vestindo superfície de PAPEL. Sombras (`--shadow-card`/`--shadow-pop`) e
+> vestindo superfície de PAPEL (exceção: o login, superfície `[data-surface='pta']`,
+> usa o roxo `#842FBE` da identidade PTA desde 04/12/2026; ver o topo). Sombras (`--shadow-card`/`--shadow-pop`) e
 > `--glow-brand` foram retintados junto. Conferido em
 > `tests/onda1-fundacoes.test.ts` (§ponte de cor).
 

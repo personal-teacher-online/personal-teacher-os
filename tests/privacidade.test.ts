@@ -165,11 +165,11 @@ describe('/privacidade — rota e links', () => {
 
   it('o link discreto aponta para /privacidade nas telas públicas e no portal', () => {
     expect(renderToStaticMarkup(h(LinkPrivacidade))).toContain('href="/privacidade"')
-    // uma vez na capa noturna e uma na proposta clara, em cada uma das duas telas
-    for (const rel of ['src/app/login/page.tsx', 'src/app/recuperar-senha/page.tsx']) {
-      expect(fonte(rel), rel).toContain('<LinkPrivacidade />')
-      expect(fonte(rel), rel).toContain('<LinkPrivacidade tom="claro" />')
-    }
+    // recuperar-senha: uma vez na capa noturna e uma na proposta clara
+    expect(fonte('src/app/recuperar-senha/page.tsx')).toContain('<LinkPrivacidade />')
+    expect(fonte('src/app/recuperar-senha/page.tsx')).toContain('<LinkPrivacidade tom="claro" />')
+    // login: a tela única no molde do TutorBird (04/12/2026), sobre fundo claro
+    expect(fonte('src/app/login/page.tsx')).toContain('<LinkPrivacidade tom="claro" />')
     expect(fonte('src/components/portal/PortalShell.tsx')).toContain('href="/privacidade"')
   })
 

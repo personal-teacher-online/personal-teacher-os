@@ -2380,3 +2380,155 @@ html[data-navigating] #nav-progress {
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='success'] [data-description] {
   color: inherit;
 }
+
+/* ============================================================================
+   Login da PTA no molde do TutorBird (04/12/2026).
+   Medido ao vivo em app.tutorbird.com: cartão de 370px, raio 5, sombra
+   0 10px 34px -15px, faixa de marca de 200px com onda, campos e botão de 48px,
+   título 28/42 bold. As CORES são da identidade PTA (pasta
+   IDENTIDADE_PERSONALTEACHERACADEMY, paleta 00_PTA_PALETADECORES): azul
+   #02A9FD, roxo #842FBE, escuro #28273E, fundo #F4F2FA. Dois desvios
+   conscientes do original, os dois por contraste de 3:1 (gráfico e
+   logotipo): borda de campo #8B8A8F (a deles, #D7D4DB, dá 1,4:1) e o azul da
+   faixa aprofundado para #0B8AD0 (branco sobre #02A9FD dá 2,6:1; sobre #0B8AD0
+   dá 3,78:1, que vale para a logo em branco, NÃO para texto, que pede 4,5:1).
+   ========================================================================== */
+
+[data-surface='pta'] {
+  --pta-bg: #f4f2fa;
+  --pta-texto: #28273e;
+  --pta-texto-2: #55546b;
+  --pta-placeholder: #6b6a80;
+  --pta-borda: #8b8a8f;
+  --pta-roxo: #842fbe;
+  --pta-roxo-hover: #6e25a0;
+  --pta-faixa-de: #0b8ad0;
+  --pta-faixa-meio: #4f5fd0;
+  --pta-faixa-ate: #842fbe;
+  --pta-erro: #b32441;
+  --pta-erro-fundo: #faedf0;
+  --focus-ring: var(--pta-roxo);
+  background: var(--pta-bg);
+  color: var(--pta-texto-2);
+}
+
+.pta-cartao {
+  width: 100%;
+  max-width: 370px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 34px -15px rgb(23 20 31 / 0.24);
+}
+
+.pta-faixa {
+  position: relative;
+  display: flex;
+  height: 200px;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 20px;
+  background: linear-gradient(115deg, var(--pta-faixa-de) 0%, var(--pta-faixa-meio) 55%, var(--pta-faixa-ate) 100%);
+}
+
+.pta-campo {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--pta-borda);
+  border-radius: 4px;
+  background: #fff;
+  padding: 6px 12px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--pta-texto);
+  transition: border-color var(--duration-hover) var(--ease-in-out);
+}
+
+.pta-campo::-ms-reveal {
+  display: none;
+}
+
+.pta-campo::placeholder {
+  color: var(--pta-placeholder);
+}
+
+/* O foco é a borda roxa + o anel universal (`--focus-ring`, roxo nesta
+   superfície). Sem halo próprio: o Design.md proíbe um segundo anel. */
+.pta-campo:focus {
+  border-color: var(--pta-roxo);
+}
+
+.pta-botao {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--pta-roxo);
+  border-radius: 4px;
+  background: var(--pta-roxo);
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-hover) var(--ease-in-out),
+    border-color var(--duration-hover) var(--ease-in-out);
+}
+
+.pta-link {
+  color: var(--pta-roxo);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* No toque, "Esqueci minha senha" ganha os 44px de alvo da casa: fica logo
+   abaixo do botão de 48px e o dedo não pode errar para ele. */
+@media (pointer: coarse) {
+  .pta-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+/* O campo de senha reserva à direita o espaço do olho (2 + 44 + 2px). Fica
+   aqui, fora de camada: um `pr-12` do Tailwind (em `@layer utilities`) perde
+   para o `padding` do `.pta-campo` e o texto corria por baixo do olho. */
+.pta-campo-com-olho {
+  padding-right: 48px;
+}
+
+/* O olho da senha: 44px de alvo (régua da casa), dentro do campo de 48px. */
+.pta-olho {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--pta-placeholder);
+  cursor: pointer;
+  transition: color var(--duration-hover) var(--ease-in-out);
+}
+
+/* Hover só em ponteiro fino (no toque a cor ficava presa) e nunca durante o
+   envio, como os `.btn-*`. */
+@media (hover: hover) and (pointer: fine) {
+  .pta-olho:hover {
+    color: var(--pta-texto);
+  }
+
+  .pta-botao:hover:not(:disabled):not([aria-disabled='true']):not([data-pending]) {
+    border-color: var(--pta-roxo-hover);
+    background: var(--pta-roxo-hover);
+  }
+
+  .pta-link:hover {
+    color: var(--pta-roxo-hover);
+  }
+}

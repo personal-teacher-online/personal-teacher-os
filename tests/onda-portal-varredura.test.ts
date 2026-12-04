@@ -158,13 +158,12 @@ const SUPERFICIES = [
       'src/app/definir-senha',
       'src/app/convite-expirado',
     ],
-    // login consolidada + login proposta + recuperar consolidada + recuperar
-    // proposta + definir-senha + convite-expirado. As duas PROPOSTAS entram
-    // porque a disputa do D11 exige comportamento idêntico entre as capas.
-    formularios: 6,
+    // login (tela única desde 04/12/2026) + recuperar consolidada + recuperar
+    // proposta + definir-senha + convite-expirado. A PROPOSTA de recuperar
+    // entra porque a disputa do D11 dela exige comportamento idêntico.
+    formularios: 5,
     nomeados: [
       'src/app/login/page.tsx',
-      'src/app/login/proposta.tsx',
       'src/app/recuperar-senha/page.tsx',
       'src/app/recuperar-senha/proposta.tsx',
       'src/app/definir-senha/page.tsx',

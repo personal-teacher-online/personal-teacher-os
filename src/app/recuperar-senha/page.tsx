@@ -1,10 +1,10 @@
 // Identidade da tela âncora (Design.md): fog CSS pleno + vidro + Bricolage.
 // Mecânica ADR-014 intacta: action requestPasswordReset, estados via searchParams.
 //
-// D11 · P6 (28/07/2026) — a outra metade do conjunto em disputa (ver o
-// cabeçalho de `src/app/login/page.tsx`). A capa noturna abaixo VENCE POR
-// PADRÃO: empate ou dúvida = fica a consolidada. A proposta clara só aparece em
-// `?visual=proposta`, para o dono comparar login + recuperar no mesmo tom.
+// D11 · P6 (28/07/2026) — a disputa da capa, que desde 04/12/2026 vale só
+// aqui (o login saiu dela trocando a tela oficial; ver `docs/PLANO-CLONAGEM-UX.md`
+// §D11). A capa noturna abaixo VENCE POR PADRÃO: empate ou dúvida = fica a
+// consolidada. A proposta clara só aparece em `?visual=proposta`.
 import Image from 'next/image'
 import Link from 'next/link'
 import { requestPasswordReset } from '../login/actions'
