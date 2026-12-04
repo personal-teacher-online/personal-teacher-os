@@ -25,6 +25,6 @@ Closes #
 - [ ] CI (tsc + lint + suíte):
 - [ ] Testes focados do que tocou:
 - [ ] Revisão do código:
-- [ ] Revisão do Codex (com risco:* ou caminho protegido):
+- [ ] Revisão do Codex, ou de agente novo pelo ADR-047 (com risco:* ou caminho protegido):
 - [ ] Mudou regra ou estrutura (uma linha em linguagem de negócio, ou "não"):
 - [ ] O que não foi conferido:

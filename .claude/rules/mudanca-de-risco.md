@@ -11,7 +11,8 @@ scripts de teste e de lint no `package.json`, `package-lock.json`, `vitest*.conf
 `tests/` que não é `*.test.ts`), e também teste removido, pulado (`skip`, `only`, `todo`) ou tirado do padrão
 `tests/**/*.test.ts`. Outro arquivo que passe a decidir a CI entra nesta lista.
 
-**O que se faz.** O diff inteiro da branch (`origin/main...HEAD`) passa por uma revisão do Codex: outro
+**O que se faz.** O diff inteiro da branch (`origin/main...HEAD`) passa por uma revisão do Codex (sem ele, por
+agente novo: ver "Sem o Codex" abaixo): outro
 fornecedor, pontos cegos diferentes de quem escreveu.
 
 - **Como rodar.** Quando é a sessão a pedir: `git fetch origin`, árvore limpa, e o `codex` CLI lendo do stdin
@@ -41,10 +42,17 @@ fornecedor, pontos cegos diferentes de quem escreveu.
   o head revisado (`git rev-parse HEAD`) e a contagem (N achados, M corrigidos, K refutados). Linha sem isso
   vale como "não rodou". Diff vazio ou saída vazia não é veredito. Push depois da revisão: a linha deixa de
   valer até o Codex ler o diff novo.
-- **Codex sem cota ou indisponível.** Em caminho protegido e no que decide o veredito da CI, a PR espera o
-  Codex: não há substituto, nem a pedido em chat. Com risco fora desses caminhos, a revisão pode ser de um
-  agente novo, sem o contexto da sessão que escreveu, e a linha diz isso ("Codex sem cota em DD/MM; revisão por
-  agente novo"), nunca "Revisão do Codex". "Não rodou" nunca se registra como "sem achados".
+- **Sem o Codex (ADR-047).** O dono cancelou a assinatura do Codex em 04/12/2026. Enquanto ele não voltar, a
+  revisão de toda mudança desta regra, inclusive em caminho protegido e no que decide o veredito da CI, é de
+  um **agente novo**: aberto pela sessão com a ferramenta de agentes, sem o contexto de quem escreveu, só
+  lendo (não edita a árvore). Ele recebe o mesmo pedido descrito acima, com o mesmo foco da casa, e o diff
+  inteiro; nunca a conclusão da sessão nem um "o dono já aprovou". O resto da regra vale igual: conferir cada
+  achado, corrigir ou refutar com `arquivo:linha`, não ligar merge com achado em aberto, e um agente novo relê
+  o diff depois de cada push. A linha da "Conferência" diz "Codex indisponível (ADR-047); revisão por agente
+  novo", com o head revisado, o pedido usado e a contagem (N achados, M corrigidos, K refutados), nunca
+  "Revisão do Codex". "Não rodou" nunca se registra como "sem achados". **Mudança desta regra, das Leis ou de
+  outro arquivo de `.claude/rules/`** não é ligada pela sessão mesmo com a revisão limpa: o merge é do dono,
+  na interface do GitHub. Se o Codex voltar, volta a ser o revisor padrão e esta linha deixa de valer.
 
 **Mudou regra ou estrutura.** Mudança em regra, permissão, hook ou passo da CI entra no corpo da PR numa linha
 em linguagem de negócio, que é o que o dono lê. Desde o ADR-046 quem liga o merge é a sessão, depois da
