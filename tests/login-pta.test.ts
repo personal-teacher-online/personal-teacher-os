@@ -102,10 +102,6 @@ describe('login PTA · a tela é única', () => {
     expect(c.querySelector('.glass')).toBeNull()
     expect(c.querySelector('[data-visual="proposta"]')).toBeNull()
     expect(texto(c.querySelector('h1'))).toBe('Entre na sua conta')
-    // O pé do cartão: quem ainda não tem senha entra pelo convite (ADR-014).
-    expect(Array.from(c.querySelectorAll('.pta-cartao p')).map(texto)).toContain(
-      'Primeiro acesso? Use o convite.',
-    )
   })
 
   it('nenhum `?visual=` desvia mais — nem a palavra que abria a bancada', async () => {
@@ -226,7 +222,7 @@ describe('login PTA · o olho da senha', () => {
     expect(acoes.chamadas[0]?.dados).toContainEqual(['password', 'segredo-1'])
   })
 
-  it('o olho tem alvo de toque de 44px (régua da casa)', async () => {
+  it('o olho usa a classe `.pta-olho`, que declara 44px de alvo (pino de fonte)', async () => {
     const c = await montar(await login())
     const olho = c.querySelector('button[aria-label="Mostrar senha"]')!
     expect(olho.className).toContain('pta-olho')

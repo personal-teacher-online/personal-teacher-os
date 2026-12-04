@@ -40,6 +40,7 @@ export default async function LoginPage({
               alt="Personal Teacher Academy"
               width={800}
               height={453}
+              sizes="196px"
               className="relative h-auto w-[196px]"
               priority
             />
@@ -115,7 +116,6 @@ export default async function LoginPage({
                 Esqueci minha senha
               </Link>
             </p>
-            <p className="mt-6 text-center">Primeiro acesso? Use o convite.</p>
           </div>
         </div>
       </main>

@@ -2471,6 +2471,7 @@ html[data-navigating] #nav-progress {
   font-weight: 700;
   line-height: 22px;
   color: #fff;
+  cursor: pointer;
   transition:
     background-color var(--duration-hover) var(--ease-in-out),
     border-color var(--duration-hover) var(--ease-in-out);
@@ -2478,10 +2479,25 @@ html[data-navigating] #nav-progress {
 
 .pta-link {
   color: var(--pta-roxo);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-/* Hover só em ponteiro fino (no toque o roxo escuro ficava preso) e nunca
-   durante o envio, como os `.btn-*`. */
+/* No toque, "Esqueci minha senha" ganha os 44px de alvo da casa: fica logo
+   abaixo do botão de 48px e o dedo não pode errar para ele. */
+@media (pointer: coarse) {
+  .pta-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+/* O link de Privacidade, fora do cartão, usa o mesmo anel roxo da superfície. */
+[data-surface='pta'] a:focus-visible {
+  outline-color: var(--focus-ring);
+}
+
 /* O olho da senha: 44px de alvo (régua da casa), dentro do campo de 48px. */
 .pta-olho {
   position: absolute;
@@ -2493,9 +2509,12 @@ html[data-navigating] #nav-progress {
   place-items: center;
   border-radius: 4px;
   color: var(--pta-placeholder);
+  cursor: pointer;
   transition: color var(--duration-hover) var(--ease-in-out);
 }
 
+/* Hover só em ponteiro fino (no toque a cor ficava presa) e nunca durante o
+   envio, como os `.btn-*`. */
 @media (hover: hover) and (pointer: fine) {
   .pta-olho:hover {
     color: var(--pta-texto);
@@ -2507,6 +2526,6 @@ html[data-navigating] #nav-progress {
   }
 
   .pta-link:hover {
-    text-decoration: underline;
+    color: var(--pta-roxo-hover);
   }
 }
