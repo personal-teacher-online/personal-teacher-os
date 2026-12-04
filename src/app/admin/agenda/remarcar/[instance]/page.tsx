@@ -31,12 +31,11 @@
 // O QUE NÃO MUDA: A CLASSIFICAÇÃO NÃO É UM PORTÃO PARA O ADMIN
 // ══════════════════════════════════════════════════════════════════════════════
 // No portal, `sem_saldo`/`fora_do_aviso` FECHAM a tela — o aluno não tem como
-// passar. Aqui não fecham nada, e isso é desenho, não descuido: a admin tem
-// CORTESIA (não consome franquia nem reposição) e FURAR ANTECEDÊNCIA (combinado
-// com a professora), que são exatamente as duas saídas que aquelas recusas
-// nomeiam. Esconder o caminho transformaria uma decisão comercial dela numa
-// trava de tela. O que a página faz é DIZER o que aconteceria agora, e dizer
-// junto qual das duas chaves resolve.
+// passar. Aqui não fecham nada, e isso é desenho, não descuido: sem saldo, a
+// admin tem a CORTESIA (não consome franquia nem reposição), e esconder o caminho
+// transformaria uma decisão comercial dela numa trava de tela. O que a página faz
+// é DIZER o que aconteceria agora. `fora_do_aviso` não tem chave que resolva: o
+// FURAR ANTECEDÊNCIA vale só para o horário de destino, e a frase diz isso.
 //
 // ── O MOTIVO DA CORTESIA NÃO MORA NA URL (Sol · rodada 2 do A4, grave 6) ────
 // O bloco de opções era um `<form method="get">`: "Aplicar" escrevia
@@ -522,7 +521,7 @@ export default async function RemarcarAdminPage({
                 tocar em Aplicar. O horário escolhido fica guardado.
               </p>
             ) : escolhida.windowId ? (
-              <form action={adminBookWindowAction}>
+              <form action={adminBookWindowAction} className="flex flex-col items-start gap-3">
                 <input type="hidden" name="instance_id" value={inst.id} />
                 <input type="hidden" name="window_id" value={escolhida.windowId} />
                 {escolhasOcultas({ motivo, cortesia: isCortesia, furar: isFurar, quem, escolha })}
@@ -531,7 +530,7 @@ export default async function RemarcarAdminPage({
                 </button>
               </form>
             ) : (
-              <form action={adminRescheduleNewTimeAction}>
+              <form action={adminRescheduleNewTimeAction} className="flex flex-col items-start gap-3">
                 <input type="hidden" name="instance_id" value={inst.id} />
                 <input type="hidden" name="teacher_id" value={inst.teacher_id} />
                 <input type="hidden" name="local_date" value={civilDaEscolhida.toFormat('yyyy-LL-dd')} />

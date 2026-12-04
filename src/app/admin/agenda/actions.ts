@@ -1373,7 +1373,7 @@ async function afterReschedule(
  *  desfecho, e que estas duas não tinham recebido. */
 function recadoDaRemarcacao(registrado: boolean, emailSaiu: boolean): string {
   if (registrado && !emailSaiu)
-    return 'Aula remarcada — mas o e-mail de confirmação NÃO saiu (em aula de casal, faltou para pelo menos um dos dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.'
+    return 'Aula remarcada — mas não deu para confirmar que o e-mail saiu (em aula de casal, para os dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.'
   return registrado
     ? 'Aula remarcada. A confirmação para o aluno fica registrada para envio por e-mail (e WhatsApp, quando há número no cadastro dele); se ela saiu, você confere em Mensagens.'
     : 'Aula remarcada — mas o aviso ao aluno NÃO foi registrado para envio. Avise por WhatsApp e confira em Mensagens.'

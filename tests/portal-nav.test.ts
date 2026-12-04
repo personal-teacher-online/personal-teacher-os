@@ -786,7 +786,7 @@ const RECADOS_DA_AGENDA: ReadonlyArray<readonly [string, TomDoAviso]> = [
     'erro',
   ],
   [
-    'Aula remarcada — mas o e-mail de confirmação NÃO saiu (em aula de casal, faltou para pelo menos um dos dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.',
+    'Aula remarcada — mas não deu para confirmar que o e-mail saiu (em aula de casal, para os dois). Avise por outro canal; o WhatsApp, quando há número no cadastro, você confere em Mensagens.',
     'erro',
   ],
   [

@@ -1,8 +1,9 @@
 -- A aluna não cancela reserva de mentoria de contrato que não está ativo.
 --
--- O estorno voltaria para um contrato que não reserva mais, e a mentoria se
--- perderia. A trava existia só na tela (`podeCancelarNaTela`); a regra é do banco
--- (Lei 3). Corpo vigente (20260718001200) com uma checagem a mais, marcada NOVO.
+-- Encerrado: o estorno voltaria para um contrato que não reserva mais, e a
+-- mentoria se perderia. Pausado: vale a mesma régua da reserva. A trava existia só
+-- na tela (`podeCancelarNaTela`); a regra é do banco (Lei 3). Corpo vigente
+-- (20260718001200) com uma checagem a mais, marcada NOVO.
 -- A administração cancela por outra porta, que não muda.
 
 create or replace function public.cancel_my_mentorship_booking(p_booking uuid)

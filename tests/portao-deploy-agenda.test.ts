@@ -1060,7 +1060,7 @@ describe('portão · Remarcar: cortesia/furar/motivo sobrevivem ao erro e valem 
     mock.respostaRpc = { data: 'nova-1', error: null }
     await rodar(adminBookWindowAction, envioDoForm(reserva))
     if (promete) expect(frase()).toContain('fica registrada para envio por e-mail')
-    else expect(frase()).toContain('o e-mail de confirmação NÃO saiu')
+    else expect(frase()).toContain('não deu para confirmar que o e-mail saiu')
   })
 
   it('o motivo que o cookie já perdeu volta como campo no próprio envio', async () => {

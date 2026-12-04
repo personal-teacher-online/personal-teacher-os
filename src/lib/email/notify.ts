@@ -16,8 +16,8 @@ const BUSINESS_TZ = 'America/Cuiaba'
  * falha aqui é logada e NUNCA desfaz a remarcação (o chamador embrulha em try/catch).
  * Client e função de envio INJETADOS: a action passa o service client (e-mails vivem
  * em auth.users) e o sendEmail real; os testes passam um coletor (caso 9 do goal).
+ * Devolve quantos ALUNOS da aula ficaram sem e-mail por não terem login/endereço.
  */
-/** Devolve quantos ALUNOS da aula ficaram sem e-mail por não terem login/endereço. */
 export async function sendRescheduleEmails(
   admin: SupabaseClient,
   opts: { newInstanceId: string; actorUserId: string },
