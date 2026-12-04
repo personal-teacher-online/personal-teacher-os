@@ -2388,9 +2388,10 @@ html[data-navigating] #nav-progress {
    título 28/42 bold. As CORES são da identidade PTA (pasta
    IDENTIDADE_PERSONALTEACHERACADEMY, paleta 00_PTA_PALETADECORES): azul
    #02A9FD, roxo #842FBE, escuro #28273E, fundo #F4F2FA. Dois desvios
-   conscientes do original, os dois por contraste AA: borda de campo #8B8A8F
-   (a deles, #D7D4DB, dá 1,4:1) e o azul da faixa aprofundado para #0B8AD0
-   (branco sobre #02A9FD dá 2,6:1; a logo vai em branco por cima).
+   conscientes do original, os dois por contraste de 3:1 (gráfico e
+   logotipo): borda de campo #8B8A8F (a deles, #D7D4DB, dá 1,4:1) e o azul da
+   faixa aprofundado para #0B8AD0 (branco sobre #02A9FD dá 2,6:1; sobre #0B8AD0
+   dá 3,78:1, que vale para a logo em branco, NÃO para texto, que pede 4,5:1).
    ========================================================================== */
 
 [data-surface='pta'] {
@@ -2493,9 +2494,11 @@ html[data-navigating] #nav-progress {
   }
 }
 
-/* O link de Privacidade, fora do cartão, usa o mesmo anel roxo da superfície. */
-[data-surface='pta'] a:focus-visible {
-  outline-color: var(--focus-ring);
+/* O campo de senha reserva à direita o espaço do olho (2 + 44 + 2px). Fica
+   aqui, fora de camada: um `pr-12` do Tailwind (em `@layer utilities`) perde
+   para o `padding` do `.pta-campo` e o texto corria por baixo do olho. */
+.pta-campo-com-olho {
+  padding-right: 48px;
 }
 
 /* O olho da senha: 44px de alvo (régua da casa), dentro do campo de 48px. */

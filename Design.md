@@ -35,7 +35,8 @@ raios/sombras.
 > periwinkle. Onde se lê "roxo" abaixo, leia "o acento da marca sobre papel".
 > A `PALETA_OFICIAL` não mudou: o roxo `#B35BD9` segue sendo fato da marca na
 > CAPA NOTURNA, no fio-assinatura e nos e-mails — o que morreu foi roxo
-> vestindo superfície de PAPEL. Sombras (`--shadow-card`/`--shadow-pop`) e
+> vestindo superfície de PAPEL (exceção: o login, superfície `[data-surface='pta']`,
+> usa o roxo `#842FBE` da identidade PTA desde 04/12/2026; ver o topo). Sombras (`--shadow-card`/`--shadow-pop`) e
 > `--glow-brand` foram retintados junto. Conferido em
 > `tests/onda1-fundacoes.test.ts` (§ponte de cor).
 

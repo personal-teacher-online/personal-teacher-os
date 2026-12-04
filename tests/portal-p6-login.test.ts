@@ -413,7 +413,11 @@ describe('P6 · a proposta não muda nada de auth, e ninguém chega nela por lin
   it('NENHUM link aponta para a bancada — nem a própria proposta (desde 04/12/2026)', () => {
     // Antes, as duas propostas apontavam uma para a outra. Com o login fora da
     // disputa, nenhum arquivo de `src/` leva mais a `?visual=proposta`.
-    const suspeitos = arquivosDe('src/').filter((arquivo) => apontaParaBancada(fonteDe(arquivo)))
+    // Âncora: a varredura enxerga arquivos reais (lista vazia não prova nada).
+    const todos = arquivosDe('src/')
+    expect(todos).toContain('src/app/recuperar-senha/proposta.tsx')
+    expect(fonteDe('src/app/recuperar-senha/proposta.tsx')).toContain('href="/login"')
+    const suspeitos = todos.filter((arquivo) => apontaParaBancada(fonteDe(arquivo)))
     expect(suspeitos).toEqual([])
 
     // Desde 04/12/2026 o login é tela única: a proposta de recuperar volta para

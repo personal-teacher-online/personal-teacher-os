@@ -231,6 +231,16 @@ describe('login PTA · o olho da senha', () => {
     expect(regra).toContain('width: 44px')
     expect(regra).toContain('height: 44px')
   })
+
+  it('o campo de senha reserva o espaço do olho em CSS fora de camada (utility do Tailwind perderia)', async () => {
+    const c = await montar(await login())
+    const campo = c.querySelector('input[name="password"]')!
+    expect(campo.className).toContain('pta-campo-com-olho')
+    expect(campo.className).not.toMatch(/\bpr-\d/)
+    const css = readFileSync(path.resolve(__dirname, '../src/app/globals.css'), 'utf8')
+    const ini = css.indexOf('.pta-campo-com-olho {')
+    expect(css.slice(ini, css.indexOf('}', ini))).toContain('padding-right: 48px')
+  })
 })
 
 describe('login PTA · links e fonte', () => {

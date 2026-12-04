@@ -34,7 +34,7 @@ export function CampoSenha() {
         required
         autoComplete="current-password"
         placeholder="Senha"
-        className="pta-campo pr-12"
+        className="pta-campo pta-campo-com-olho"
       />
       <button
         type="button"
