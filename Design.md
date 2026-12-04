@@ -16,7 +16,8 @@
 - **Capa noturna (públicas)** — recuperar/definir senha: fundo escuro
   `#0a0a0f` com o fog assinatura (campos gaussianos periwinkle/ciano — o shader
   FogGL é INTOCÁVEL), painel de vidro, CTA em gradiente
-  roxo→turquesa. É a identidade "wow" da marca na porta de entrada.
+  roxo→turquesa. É a identidade "wow" da marca nas telas de senha (a porta
+  de entrada, o login, passou à superfície PTA em 04/12/2026).
 - **Páginas de papel (internas)** — admin, professora, portal do aluno:
   superfície clara para leitura densa (agenda, listas, fichas), referência
   Google Agenda. A identidade noturna sobrevive na MOLDURA: trilho/faixa de

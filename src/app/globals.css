@@ -2482,8 +2482,26 @@ html[data-navigating] #nav-progress {
 
 /* Hover só em ponteiro fino (no toque o roxo escuro ficava preso) e nunca
    durante o envio, como os `.btn-*`. */
+/* O olho da senha: 44px de alvo (régua da casa), dentro do campo de 48px. */
+.pta-olho {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--pta-placeholder);
+  transition: color var(--duration-hover) var(--ease-in-out);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .pta-botao:hover:not(:disabled):not([data-pending]) {
+  .pta-olho:hover {
+    color: var(--pta-texto);
+  }
+
+  .pta-botao:hover:not(:disabled):not([aria-disabled='true']):not([data-pending]) {
     border-color: var(--pta-roxo-hover);
     background: var(--pta-roxo-hover);
   }

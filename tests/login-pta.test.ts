@@ -65,7 +65,9 @@ const login = (q: Record<string, string> = {}) =>
 const texto = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
 
 function assinaturaDoForm(c: HTMLElement): string[] {
-  return Array.from(c.querySelectorAll('form input')).map((el) =>
+  const form = c.querySelector('form')
+  expect(form, 'a tela precisa ter um formulário').not.toBeNull()
+  return Array.from(form!.querySelectorAll('input, select, textarea')).map((el) =>
     [
       el.getAttribute('name') ?? '(sem nome)',
       el.getAttribute('type') ?? '(sem tipo)',
@@ -208,6 +210,30 @@ describe('login PTA · o olho da senha', () => {
     expect(campo.getAttribute('name')).toBe('password')
     // o olho não é botão de envio: clicar nele não chama a action
     expect(acoes.chamadas).toHaveLength(0)
+  })
+
+  it('enviar com a senha à mostra a esconde de novo (o gerenciador de senhas reconhece o campo)', async () => {
+    const c = await montar(await login())
+    const olho = c.querySelector<HTMLButtonElement>('button[aria-label="Mostrar senha"]')!
+    await act(async () => olho.click())
+    const campo = c.querySelector<HTMLInputElement>('input[name="password"]')!
+    expect(campo.getAttribute('type')).toBe('text')
+
+    await enviar(c, { email: 'aluna@exemplo.com', password: 'segredo-1' })
+    expect(campo.getAttribute('type')).toBe('password')
+    expect(olho.getAttribute('aria-pressed')).toBe('false')
+    // e o servidor recebeu a senha do mesmo jeito
+    expect(acoes.chamadas[0]?.dados).toContainEqual(['password', 'segredo-1'])
+  })
+
+  it('o olho tem alvo de toque de 44px (régua da casa)', async () => {
+    const c = await montar(await login())
+    const olho = c.querySelector('button[aria-label="Mostrar senha"]')!
+    expect(olho.className).toContain('pta-olho')
+    const css = readFileSync(path.resolve(__dirname, '../src/app/globals.css'), 'utf8')
+    const regra = css.slice(css.indexOf('.pta-olho {'), css.indexOf('}', css.indexOf('.pta-olho {')))
+    expect(regra).toContain('width: 44px')
+    expect(regra).toContain('height: 44px')
   })
 })
 
