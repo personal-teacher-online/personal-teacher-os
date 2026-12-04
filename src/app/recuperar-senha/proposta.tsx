@@ -12,7 +12,7 @@
 // Função idêntica: mesma action (`requestPasswordReset`), mesmo campo `email`,
 // mesmos estados (`?estado=enviado` · `?estado=email-invalido`), a mesma cópia
 // e a mesma validação NATIVA do navegador (ver a nota da correção do P6 no
-// cabeçalho de `src/app/login/proposta.tsx`).
+// cabeçalho da antiga proposta de login, removida em 04/12/2026).
 // (`definir-senha` e `convite-expirado` ficam na `CapaNoturna` do kit — não
 // entram na disputa.)
 import Link from 'next/link'

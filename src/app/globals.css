@@ -2380,3 +2380,105 @@ html[data-navigating] #nav-progress {
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='success'] [data-description] {
   color: inherit;
 }
+
+/* ============================================================================
+   Login da PTA no molde do TutorBird (04/12/2026).
+   Medido ao vivo em app.tutorbird.com: cartão de 370px, raio 5, sombra
+   0 10px 34px -15px, faixa de marca de 200px com onda, campos e botão de 48px,
+   título 28/42 bold. As CORES são da identidade PTA (pasta
+   IDENTIDADE_PERSONALTEACHERACADEMY, paleta 00_PTA_PALETADECORES): azul
+   #02A9FD, roxo #842FBE, escuro #28273E, fundo #F4F2FA. Dois desvios
+   conscientes do original, os dois por contraste AA: borda de campo #8B8A8F
+   (a deles, #D7D4DB, dá 1,4:1) e o azul da faixa aprofundado para #0B8AD0
+   (branco sobre #02A9FD dá 2,6:1; a logo vai em branco por cima).
+   ========================================================================== */
+
+[data-surface='pta'] {
+  --pta-bg: #f4f2fa;
+  --pta-texto: #28273e;
+  --pta-texto-2: #55546b;
+  --pta-placeholder: #6b6a80;
+  --pta-borda: #8b8a8f;
+  --pta-roxo: #842fbe;
+  --pta-roxo-hover: #6e25a0;
+  --pta-faixa-de: #0b8ad0;
+  --pta-faixa-meio: #4f5fd0;
+  --pta-faixa-ate: #842fbe;
+  --pta-erro: #b32441;
+  --pta-erro-fundo: #faedf0;
+  --focus-ring: var(--pta-roxo);
+  background: var(--pta-bg);
+  color: var(--pta-texto-2);
+}
+
+.pta-cartao {
+  width: 100%;
+  max-width: 370px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 34px -15px rgb(23 20 31 / 0.24);
+}
+
+.pta-faixa {
+  position: relative;
+  display: flex;
+  height: 200px;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 20px;
+  background: linear-gradient(115deg, var(--pta-faixa-de) 0%, var(--pta-faixa-meio) 55%, var(--pta-faixa-ate) 100%);
+}
+
+.pta-campo {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--pta-borda);
+  border-radius: 4px;
+  background: #fff;
+  padding: 6px 12px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--pta-texto);
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.pta-campo::placeholder {
+  color: var(--pta-placeholder);
+}
+
+.pta-campo:focus {
+  outline: none;
+  border-color: var(--pta-roxo);
+  box-shadow: 0 0 0 3px rgb(132 47 190 / 0.18);
+}
+
+.pta-botao {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--pta-roxo);
+  border-radius: 4px;
+  background: var(--pta-roxo);
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #fff;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+
+.pta-botao:hover {
+  border-color: var(--pta-roxo-hover);
+  background: var(--pta-roxo-hover);
+}
+
+.pta-link {
+  color: var(--pta-roxo);
+}
+
+.pta-link:hover {
+  text-decoration: underline;
+}

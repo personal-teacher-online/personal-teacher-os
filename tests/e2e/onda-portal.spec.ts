@@ -27,8 +27,8 @@
 //  4. BARRA DE POLEGAR: 5 colunas para quem é Personal Travel, 4 para quem não
 //     é, alvos de 44px e `aria-current` na rota ativa. Em tela larga, a fila
 //     horizontal — que NÃO é `fixed`.
-//  5. D11 (login em disputa): `/login` serve a capa consolidada e
-//     `/login?visual=proposta` a proposta, as duas sem violação grave de axe.
+//  5. D11 (decidido em 04/12/2026): `/login` serve o login PTA no molde do
+//     TutorBird, qualquer `?visual=` cai nele, sem violação grave de axe.
 //  6. D1 (botão de entrar): aula distante mostra o botão DESLIGADO com o rótulo
 //     de espera.
 //
@@ -606,10 +606,10 @@ describe('navegação do portal', () => {
 })
 
 /* ========================================================================== */
-/* 5. D11 — as duas capas de login, lado a lado                                */
+/* 5. D11 — o login PTA, tela única                                            */
 /* ========================================================================== */
 
-describe('D11: /login serve a consolidada e ?visual=proposta serve a proposta', () => {
+describe('D11: /login serve o login PTA no molde do TutorBird (decidido em 04/12/2026)', () => {
   let anon: BrowserContext
   let pl: Page
 
@@ -623,29 +623,16 @@ describe('D11: /login serve a consolidada e ?visual=proposta serve a proposta', 
     await anon?.close()
   })
 
-  it('sem query, a CAPA NOTURNA consolidada (a incumbente que vence por padrão)', async () => {
-    const r = await pl.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' })
+  it.each([['/login'], ['/login?visual=proposta']])('%s serve a tela única do login PTA', async (rota) => {
+    const r = await pl.goto(`${BASE_URL}${rota}`, { waitUntil: 'networkidle' })
     expect(r?.status()).toBe(200)
-    // O cartão de vidro é o marcador da consolidada; a proposta não o tem.
-    await expect.poll(() => pl.locator('.glass').count(), { timeout: ESPERA }).toBe(1)
-    expect(await pl.locator('[data-visual="proposta"]').count()).toBe(0)
-    expect(await pl.getByRole('heading', { name: 'Bem-vindo de volta' }).count()).toBe(1)
-  })
-
-  it('com ?visual=proposta, a PROPOSTA — pelo marcador estável dela', async () => {
-    const r = await pl.goto(`${BASE_URL}/login?visual=proposta`, { waitUntil: 'networkidle' })
-    expect(r?.status()).toBe(200)
-    await expect.poll(() => pl.locator('main[data-visual="proposta"]').count(), { timeout: ESPERA }).toBe(1)
+    await expect.poll(() => pl.locator('main[data-visual="pta"]').count(), { timeout: ESPERA }).toBe(1)
     expect(await pl.locator('.glass').count()).toBe(0)
-    // A CÓPIA é a mesma nas duas de propósito (a disputa é só de visual).
-    expect(await pl.getByRole('heading', { name: 'Bem-vindo de volta' }).count()).toBe(1)
+    expect(await pl.getByRole('heading', { name: 'Entre na sua conta' }).count()).toBe(1)
   })
 
-  it.each([
-    ['consolidada', '/login'],
-    ['proposta', '/login?visual=proposta'],
-  ])('a capa %s não tem violação grave de acessibilidade', async (_nome, rota) => {
-    await pl.goto(`${BASE_URL}${rota}`, { waitUntil: 'networkidle' })
+  it('o login PTA não tem violação grave de acessibilidade', async () => {
+    await pl.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' })
     const graves = await violacoesGraves(pl)
     expect(
       graves,
