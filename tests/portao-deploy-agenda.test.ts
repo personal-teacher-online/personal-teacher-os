@@ -1023,6 +1023,27 @@ describe('portão · Remarcar: cortesia/furar/motivo sobrevivem ao erro e valem 
     expect(args.p_requested_by).toBe('student')
   })
 
+  it('o motivo que o cookie já perdeu volta como campo no próprio envio', async () => {
+    // a dona leva mais de 60 s até escolher o horário: a URL lembra "a escola", o motivo sumiu
+    pote.delete(RASCUNHO_COOKIE)
+    const { reserva } = await paginaDoRemarcar({ quem: 'escola' })
+    const campos = [...percorrer(reserva)].filter((el) => el.props.name === 'motivo')
+    expect(campos).toHaveLength(1)
+    expect(campos[0].props.type).not.toBe('hidden')
+    expect(campos[0].props.required).toBe(true)
+  })
+
+  it('a cortesia não é anunciada quando o banco vai recusar a remarcação', async () => {
+    semearRemarcar()
+    const [efeito] = mock.respostasRpc.preview_reschedule_effect.data as Record<string, unknown>[]
+    mock.respostasRpc.preview_reschedule_effect = { data: [{ ...efeito, efeito: 'fora_do_aviso' }] }
+    const arvore: unknown = await RemarcarPage({
+      params: Promise.resolve({ instance: 'aula-1' }),
+      searchParams: Promise.resolve({ quem: 'escola', cortesia: '1' }),
+    })
+    expect(textoDe([...percorrer(arvore)][0])).not.toContain('Remarcando agora: CORTESIA')
+  })
+
   it('VARREDOR: só o que NÃO é dado de pessoa fica na URL — e quem decide é o servidor', async () => {
     // A rede contra o apodrecimento do grave 6, remontada para o A7. Antes ela
     // lia `manter`/`na_url` dos formulários; esses campos deixaram de existir, e

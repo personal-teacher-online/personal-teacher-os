@@ -161,9 +161,8 @@ export function datasParaReservar<T extends { id: string; status: string }>(
  * mais (a reserva exige contrato ativo), e a mentoria se perderia. Essa reserva
  * vai para o atendimento.
  *
- * HOJE A TRAVA É SÓ ESTA: `cancel_my_mentorship_booking` confere só que o
- * contrato é da aluna e aceita o de contrato encerrado. Travar no banco pede
- * migration nova (fora do #118). O corte de 24 h, esse sim, o banco também impõe.
+ * A tela só ANTECIPA: `cancel_my_mentorship_booking` recusa contrato que não está
+ * ativo (20261204000100) e impõe o corte de 24 h.
  */
 export function podeCancelarNaTela(
   reserva: { contractId: string; encontro: { scheduledAt: string } | null },

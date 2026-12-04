@@ -193,8 +193,15 @@ function escolhasOcultas({
       {cortesia && <input type="hidden" name="cortesia" value="1" />}
       {/* o motivo viaja SEMPRE (mesmo com a cortesia desligada): é ele que
           sobrevive ao erro pelo cookie, e a RPC só o recebe quando `cortesia`
-          está ligada (`bookExtras`) */}
-      <input type="hidden" name="motivo" value={motivo} />
+          está ligada (`bookExtras`). Obrigatório e vazio (o cookie vive 60 s e
+          escolher horário remonta a tela), vira campo aqui, no próprio envio */}
+      {!motivo && (cortesia || quem === 'escola') ? (
+        <Field label="Motivo (obrigatório)">
+          <input name="motivo" required placeholder="ex.: imprevisto nosso" className={input} />
+        </Field>
+      ) : (
+        <input type="hidden" name="motivo" value={motivo} />
+      )}
       {furar && <input type="hidden" name="furar" value="1" />}
       {escolha && <input type="hidden" name="escolha" value={escolha} />}
     </>
@@ -312,7 +319,7 @@ export default async function RemarcarAdminPage({
   )
   const efeito = quem === 'escola' && !recusaQueValeParaTodos
     ? 'Remarcando agora: A ESCOLA PEDIU — não consome franquia nem reposição do aluno. O texto do aviso para ele é o de mudança pedida pela escola.'
-    : isCortesia
+    : isCortesia && !recusaQueValeParaTodos
     ? `Remarcando agora: CORTESIA — não consome franquia nem reposição do aluno (cortesias deste contrato no mês: ${cortesiasNoMes ?? 0}).`
     : fraseDoEfeito({
         efeito: preview.dado?.efeito ?? '',

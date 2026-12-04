@@ -740,12 +740,15 @@ async function dispatchRow(
   // limite. Sem o usuário não há nome nem e-mail: a linha fica pendente, antes
   // de qualquer tentativa abrir, e o resto da rodada nem chama.
   if (fatos.usuarioSemResposta) return fail(LOGIN_SEM_RESPOSTA)
-  const lido = await comTempoLimite(admin.auth.admin.getUserById(profileId), fatos.tempoLimiteDoGoTrueMs)
+  // Uma resposta lenta isolada não segura os avisos de todos: só a segunda seguida.
+  const lerUsuario = () => comTempoLimite(admin.auth.admin.getUserById(profileId), fatos.tempoLimiteDoGoTrueMs)
+  let lido = await lerUsuario()
+  if (lido === ESTOUROU) lido = await lerUsuario()
   if (lido === ESTOUROU) {
     fatos.usuarioSemResposta = true
     fatos.linkSemResposta = true
     console.error(
-      `[outbox] ${row.id}: o GoTrue não devolveu o usuário em ${fatos.tempoLimiteDoGoTrueMs} ms; ` +
+      `[outbox] ${row.id}: o GoTrue não devolveu o usuário em duas tentativas de ${fatos.tempoLimiteDoGoTrueMs} ms; ` +
         'o resto da rodada fica pendente',
     )
     return fail(LOGIN_SEM_RESPOSTA)

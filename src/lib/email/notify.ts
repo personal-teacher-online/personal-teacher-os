@@ -20,7 +20,8 @@ const BUSINESS_TZ = 'America/Cuiaba'
 export async function sendRescheduleEmails(
   admin: SupabaseClient,
   opts: { newInstanceId: string; actorUserId: string },
-  send: (email: Email) => Promise<void>,
+  /** `para` diz de quem é o e-mail: só o do ALUNO decide o recado da tela */
+  send: (email: Email, para: 'aluno' | 'professora') => Promise<void>,
 ): Promise<void> {
 
   const { data: inst } = await admin
@@ -140,7 +141,7 @@ export async function sendRescheduleEmails(
           newStartsUtc: inst.starts_at_utc,
           teacherName: teacher?.display_name ?? 'sua professora',
         }),
-      })
+      }, 'aluno')
     }
     // #192: a ADMINISTRAÇÃO também move a pedido da escola (mesma via no audit).
     // Aí a professora da aula não foi quem mexeu e recebe o e-mail 4e, no fuso
@@ -158,7 +159,7 @@ export async function sendRescheduleEmails(
             oldStartsUtc: oldInst.starts_at_utc,
             newStartsUtc: inst.starts_at_utc,
           }),
-        })
+        }, 'professora')
       } else {
         console.log(`[email 4e pulado] professora ${teacher.display_name ?? '?'} sem login/e-mail`)
       }
@@ -169,7 +170,7 @@ export async function sendRescheduleEmails(
   // E-mail 3 — quem remarcou.
   const actorEmail = await emailOf(actor.profile_id)
   if (actorEmail) {
-    await send({ to: actorEmail, ...studentEmail(facts) })
+    await send({ to: actorEmail, ...studentEmail(facts) }, 'aluno')
   }
 
   // E-mail 3b — o(s) outro(s) membro(s) do casal (D3).
@@ -183,7 +184,7 @@ export async function sendRescheduleEmails(
           partnerFirstName: m.display_name.split(' ')[0],
           whoRescheduled: actor.display_name.split(' ')[0],
         }),
-      })
+      }, 'aluno')
     } else {
       console.log(`[email 3b pulado] membro ${m.display_name} sem login/e-mail`)
     }
@@ -205,7 +206,7 @@ export async function sendRescheduleEmails(
         oldStartsUtc: oldInst.starts_at_utc,
         newStartsUtc: inst.starts_at_utc,
       }),
-    })
+    }, 'professora')
   } else {
     console.log(`[email 4 pulado] professora ${teacher?.display_name ?? '?'} sem login/e-mail (Fase 3)`)
   }

@@ -392,6 +392,12 @@ describe('a ponte de nonce morreu nas telas de aula (ADR-025)', () => {
    * `tests/portal-p4-efeito.test.ts`. O que se prende AQUI é o outro elo: que a
    * action lê essa via do banco e que cada valor cai na frase certa. Com os dois
    * testes, a corrente fecha — preview consultivo, desfecho contado. */
+  it('a recusa de quem não disse quem pediu a mudança não chega crua à tela', () => {
+    expect(fonteDe('src/app/portal/actions.ts')).toMatch(
+      /m\.includes\('informe quem pediu a mudança'\)\s*\? 'A administração remarca pela Agenda do painel/,
+    )
+  })
+
   it('o recado da remarcação conta a via que o banco registrou', () => {
     const acoes = fonteDe('src/app/portal/actions.ts')
     expect(acoes).toContain('via_da_remarcacao')

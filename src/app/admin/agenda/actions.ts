@@ -4,7 +4,7 @@ import { DateTime } from 'luxon'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { sendRescheduleEmails } from '@/lib/email/notify'
-import { sendEmail } from '@/lib/email/send'
+import { sendEmailWithOutcome } from '@/lib/email/send'
 import {
   compromissoDoGoogleAoPublicar,
   type CompromissoAoPublicar,
@@ -1304,10 +1304,19 @@ async function exigirQuemPediu(p: Porta, formData: FormData): Promise<void> {
 async function afterReschedule(
   newInstanceId: string,
   actorUserId: string,
-): Promise<{ registrado: boolean }> {
+): Promise<{ registrado: boolean; emailSaiu: boolean }> {
   const admin = createAdminClient()
+  // O e-mail sai direto, sem fila (dívida #209): a tela só o promete se TODOS os
+  // do aluno saíram. Exceção no meio deixa a tentativa contada sem o envio.
+  let tentados = 0
+  let enviados = 0
   try {
-    await sendRescheduleEmails(admin, { newInstanceId, actorUserId }, sendEmail)
+    await sendRescheduleEmails(admin, { newInstanceId, actorUserId }, async (email, para) => {
+      if (para === 'aluno') tentados++
+      const r = await sendEmailWithOutcome(email)
+      if (!r.ok) console.error('[email de remarcação não saiu]', r.error)
+      else if (para === 'aluno') enviados++
+    })
   } catch (err) {
     console.error('[emails de remarcação falharam]', err)
   }
@@ -1347,7 +1356,7 @@ async function afterReschedule(
   } catch (err) {
     console.error('[gcal sync pós-remarcação]', err)
   }
-  return { registrado: avisoEnfileirado }
+  return { registrado: avisoEnfileirado, emailSaiu: tentados > 0 && enviados === tentados }
 }
 
 /** A frase da remarcação bem-sucedida — que promete o REGISTRO do aviso, nunca a
@@ -1359,7 +1368,9 @@ async function afterReschedule(
  *  `/admin/avisos`. "Confira em Avisos" mandava procurar um item de menu que
  *  não existe — a mesma correção que o A5 já tinha feito nas frases do
  *  desfecho, e que estas duas não tinham recebido. */
-function recadoDaRemarcacao(registrado: boolean): string {
+function recadoDaRemarcacao(registrado: boolean, emailSaiu: boolean): string {
+  if (registrado && !emailSaiu)
+    return 'Aula remarcada — mas o e-mail de confirmação ao aluno NÃO saiu. Avise por outro canal; o WhatsApp, quando há número no cadastro dele, você confere em Mensagens.'
   return registrado
     ? 'Aula remarcada. A confirmação para o aluno fica registrada para envio por e-mail (e WhatsApp, quando há número no cadastro dele); se ela saiu, você confere em Mensagens.'
     : 'Aula remarcada — mas o aviso ao aluno NÃO foi registrado para envio. Avise por WhatsApp e confira em Mensagens.'
@@ -1427,11 +1438,11 @@ export async function adminBookWindowAction(formData: FormData) {
   if (error)
     await falhar(p, formData, `Falha: ${friendlyBookError(error.message)}`)
 
-  const { registrado } = await afterReschedule(String(newInstanceId), adminId)
+  const { registrado, emailSaiu } = await afterReschedule(String(newInstanceId), adminId)
   // O SUCESSO SAI DA TELA DA AULA: ela não existe mais como estava (a remarcação
   // cria uma instância nova), então voltar para `/admin/agenda/remarcar/<id>`
   // seria voltar para uma página que diria "esta aula não está mais agendada".
-  await voltar(p, formData, recadoDaRemarcacao(registrado), { destino: CASA })
+  await voltar(p, formData, recadoDaRemarcacao(registrado, emailSaiu), { destino: CASA })
 }
 
 /* ---------------- F2: lote "todas aconteceram" + aulas avulsas -------------- */
@@ -1704,9 +1715,9 @@ export async function adminRescheduleNewTimeAction(formData: FormData) {
   })
   if (error) await falhar(p, formData, `Falha: ${friendlyBookError(error.message)}`)
 
-  const { registrado } = await afterReschedule(String(newInstanceId), adminId)
+  const { registrado, emailSaiu } = await afterReschedule(String(newInstanceId), adminId)
   // Mesma razão do outro caminho: a aula remarcada não existe mais como estava.
-  await voltar(p, formData, recadoDaRemarcacao(registrado), { destino: CASA })
+  await voltar(p, formData, recadoDaRemarcacao(registrado, emailSaiu), { destino: CASA })
 }
 
 /* ========================================================================== */

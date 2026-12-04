@@ -112,7 +112,10 @@ async function reservarHorario(formData: FormData): Promise<ResultadoComDestino>
               ? 'Esse horário encosta num horário que a professora abriu para reposição — escolha outro.'
               : m.includes('antecedência')
               ? `Esse horário está perto demais — escolha um com mais antecedência ou ${FALE_COM_A_GENTE}.`
-              : `Não foi possível concluir: ${m}`
+              : // #192: só a administração recebe esta recusa
+                m.includes('informe quem pediu a mudança')
+                ? 'A administração remarca pela Agenda do painel, onde diz quem pediu a mudança.'
+                : `Não foi possível concluir: ${m}`
     return { ok: false, mensagem: friendly }
   }
 

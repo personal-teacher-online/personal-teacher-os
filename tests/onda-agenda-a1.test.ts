@@ -594,7 +594,7 @@ describe('A1 · anatomia da tela', () => {
     // confirmação"). Registrar não é enviar, e enviar não é entregar — o nome e a
     // frase passaram a dizer o que o sistema garante.
     const acoes = codigo('src/app/admin/agenda/actions.ts')
-    expect(acoes).toContain('recadoDaRemarcacao(registrado)')
+    expect(acoes).toContain('recadoDaRemarcacao(registrado, emailSaiu)')
     expect(acoes).not.toContain('recadoDaRemarcacao(avisado)')
     expect(acoes).toContain('NÃO foi registrado para envio')
     expect(acoes).not.toContain('O aluno recebe a confirmação')
