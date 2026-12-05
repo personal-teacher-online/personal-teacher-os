@@ -36,6 +36,8 @@ automática. O Codex não volta.
   No lugar: o plano aprovado por ele antes, a revisão por agente novo, que trata regra afrouxada como Crítico, e a linha
   em linguagem de negócio na PR. Afrouxamento que ele não decidiu em chat não fecha o achado, e a sessão não liga o merge.
   Afrouxar o que não é texto de regra (permissão, CI, hook, teste, container) fica com o merge do dono.
+- **Achado de texto de regra afrouxado pode fechar com a decisão do dono em chat sobre aquele item**, escrita na PR com data
+  e o que segura no lugar. Antes, só corrigido ou refutado. Fora da PR, nada comprova a decisão.
 - **As antigas Leis 5, 10 e 11 saem da lista das invioláveis.** Mudá-las pede decisão do dono e ADR
   novo, que passa pela revisão de risco.
 - **Documento que não é regra (`Design.md`, runbook) muda sem revisão de risco.** O runbook mora no

@@ -16,7 +16,7 @@ veja se há processo deste projeto rodando:
   `lsof -a -p <pid> -d cwd` diz de que pasta é
 - Windows: `Get-CimInstance Win32_Process -Filter "name='node.exe'" | Select-Object -ExpandProperty CommandLine`
 
-Havendo, não rode: fique no teste focado e deixe a suíte para a CI. Dado que
+Havendo, e não sendo seu, não rode: fique no teste focado e deixe a suíte para a CI. Dado que
 outra sessão deixou montado não aparece aqui: se souber de uma usando a bancada, trate como ocupada.
 
 **Reset e suíte**
