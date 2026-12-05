@@ -58,8 +58,5 @@ automática. O Codex não volta.
 - O label `dono-liberou`, o check "scanner protegido", a lista de comandos negados e os hooks não mudam.
 - O `AGENTS.md` passa a mostrar o que ainda não tem trava automática. A PR 2 (checks na CI) e a PR 3 (correções de
   código) fecham: migration editada, tabela sem RLS, fuso no servidor e no container, e lançamento direto de crédito de reposição.
-- Ficam para quem mexe na configuração: o plugin do Codex e a permissão `codex exec` no `.claude/settings.json`.
-- O texto do início da sessão (`.claude/hooks/session-start.mjs`) ainda fala em confirmar a bancada com o dono; fica
-  para a PR 2, que já mexe nesse hook.
-- Feito na PR 2 (#231): a trava de migration editada e a de tabela sem RLS (Leis 7 e 4 do `AGENTS.md`), o plugin do
+- Ficaram para a PR 2 e foram feitos nela (#231): a trava de migration editada e a de tabela sem RLS (Leis 7 e 4 do `AGENTS.md`), o plugin do
   Codex, a permissão `codex exec` e o texto do início da sessão.

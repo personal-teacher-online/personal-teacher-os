@@ -135,6 +135,11 @@ describe('migration que já está na main não muda', () => {
       ci.replace('\njobs:', '\nenv:\n  GIT_LITERAL_PATHSPECS: 1\n\njobs:'),
       ci.replace('      TZ: UTC', '      GIT_LITERAL_PATHSPECS: 1\n      TZ: UTC'),
       ci.replace('          fetch-depth: 0\n', '          fetch-depth: 0\n          ref: main\n'),
+      ci.replace('      - uses: actions/setup-node@v4', '      - run: echo GIT_LITERAL_PATHSPECS=1 >> "$GITHUB_ENV"\n      - uses: actions/setup-node@v4'),
+      ci.replace('      TZ: UTC', '      TZ: UTC\n      BASH_ENV: ./falso.sh'),
+      ci.replace('    env:\n      TZ: UTC', '    env: { TZ: UTC, GIT_LITERAL_PATHSPECS: "1" }'),
+      ci.replace('        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n', '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n        continue-on-error: true\n'),
+      ci.replace('    timeout-minutes: 45\n', '').replace('\n  vazamento:', '\n    timeout-minutes: 45\n    needs: [outro]\n\n  vazamento:'),
       ci.replace('      - name: Dependências\n        run: npm ci\n', '').replace(
         '      # Lei 7.',
         '      - name: Dependências\n        run: npm ci\n\n      # Lei 7.',
@@ -144,45 +149,61 @@ describe('migration que já está na main não muda', () => {
   })
 })
 
+/** O começo do job obrigatório, até o passo da Lei 7, sem comentários. Mudar aqui é mudar a trava. */
+const COMECO_DO_JOB = [
+  '  verificar:',
+  '    name: tsc + lint + suíte',
+  '    runs-on: ubuntu-24.04',
+  '    timeout-minutes: 45',
+  '    env:',
+  '      TZ: UTC',
+  '    steps:',
+  '      - uses: actions/checkout@v4',
+  '        with:',
+  '          fetch-depth: 0',
+  '      - uses: actions/setup-node@v4',
+  '        with:',
+  '          node-version: 24',
+  '          cache: npm',
+  '      - name: Migration que já está na main não muda (Lei 7)',
+  "        if: github.event_name != 'push'",
+  '        env:',
+  "          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}",
+  '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"',
+]
+const CHAVES_DO_TOPO = ['name', 'on', 'concurrency', 'permissions', 'jobs']
+const CHAVES_DO_JOB = ['name', 'runs-on', 'timeout-minutes', 'env', 'steps']
+
 /**
- * O que, no ci.yml, faria o passo da Lei 7 deixar de barrar. Lombada contra descuido: a PR pode reescrever
- * este teste junto (fica com a revisão de risco e com a issue de levar a checagem para fora da PR).
+ * O que, no ci.yml, faria o passo da Lei 7 deixar de barrar. Compara por lista do que é permitido (o começo do
+ * job, letra a letra, e as chaves do topo e do job), não por lista do que é proibido. Lombada contra descuido: a PR
+ * pode reescrever este teste junto (fica com a revisão de risco e com a #233, que leva a checagem para fora da PR).
  */
 function desviosDaChamada(ci: string): string[] {
   const desvios: string[] = []
-  // `defaults` em qualquer ponto do workflow muda o shell ou a pasta de todos os passos.
-  if (/^['"]?defaults['"]?\s*:/m.test(ci)) desvios.push('defaults no workflow')
-  // `env` no topo vale para todos os passos; variável do git muda o que o `git diff` do script enxerga.
-  if (/^['"]?env['"]?\s*:/m.test(ci)) desvios.push('env no topo do workflow')
-  if (/^\s+['"]?GIT_[A-Z_]+['"]?\s*:/m.test(ci)) desvios.push('variável GIT_ no workflow')
-  // NODE_OPTIONS só para memória (o tsc usa); `--require` ou `--import` trocariam o que o node roda.
-  for (const linha of ci.match(/^.*NODE_OPTIONS.*$/gm) ?? []) {
-    if (!/^\s+NODE_OPTIONS: --max-old-space-size=\d+$/.test(linha)) desvios.push(`NODE_OPTIONS: ${linha.trim()}`)
+  const util = (l: string) => l.trim() !== '' && !l.trim().startsWith('#')
+  const semComentario = (l: string) => l.replace(/\s+#.*$/, '')
+  // Topo: `env` ou `defaults` ali valeriam para todos os passos.
+  for (const l of ci.split('\n').filter((l) => /^\S/.test(l) && util(l))) {
+    const chave = /^['"]?([\w-]+)['"]?\s*:/.exec(l)?.[1]
+    if (!chave || !CHAVES_DO_TOPO.includes(chave)) desvios.push(`topo: ${l}`)
   }
   const inicio = ci.indexOf('\n  verificar:')
   if (inicio < 0) return [...desvios, 'job verificar sumiu']
   const resto = ci.slice(inicio + 1)
-  const fim = resto.slice(1).search(/\n {2}['"]?[\w-]+['"]?\s*:/)
-  const job = fim < 0 ? resto : resto.slice(0, fim + 1)
-  if (!job.includes('name: tsc + lint + suíte')) desvios.push('o job não é o obrigatório')
-  // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
-  for (const m of job.matchAll(/^ {4}['"]?(if|continue-on-error|needs|defaults)['"]?\s*:/gm)) desvios.push(`job: ${m[1]}`)
-  const passos = job.split(/\n {6}- /)
-  const indice = passos.findIndex((p) => p.includes('migrations-imutaveis.mjs'))
-  if (indice < 0) return [...desvios, 'o passo saiu do job obrigatório']
-  // Logo depois de checkout e setup-node: antes do `npm ci`, nenhum script do package.json mexe no ambiente.
-  if (indice !== 3) desvios.push('o passo não é o primeiro depois de checkout e setup-node')
-  if (/^\s+['"]?ref['"]?\s*:/m.test(passos[1] ?? '')) desvios.push('checkout com ref: HEAD deixaria de ser a PR')
-  const passo = passos[indice]
-  const esperado = [
-    'name: Migration que já está na main não muda (Lei 7)',
-    "        if: github.event_name != 'push'",
-    '        env:',
-    "          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}",
-    '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"',
-  ]
-  // A primeira linha (a do traço) entra na comparação: ela também pode trazer uma chave do passo.
-  const linhas = passo.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'))
-  if (linhas.join('\n') !== esperado.join('\n')) desvios.push('o passo não é exatamente o esperado')
+  // O job termina na próxima chave de 2 espaços; comentário nessa coluna não fecha o job.
+  const fim = resto.slice(1).search(/\n {2}[^\s#]/)
+  const job = (fim < 0 ? resto : resto.slice(0, fim + 1)).split('\n').filter(util).map(semComentario)
+  // Começo do job letra a letra: nenhum passo, ambiente ou opção de checkout antes do passo da Lei 7.
+  const comeco = job.slice(0, COMECO_DO_JOB.length)
+  if (comeco.join('\n') !== COMECO_DO_JOB.join('\n')) desvios.push('o começo do job não é exatamente o esperado')
+  // O passo seguinte começa um passo novo, nunca acrescenta chave ao da Lei 7.
+  const seguinte = job[COMECO_DO_JOB.length]
+  if (seguinte !== undefined && !/^ {6}- /.test(seguinte)) desvios.push(`depois do passo da Lei 7: ${seguinte}`)
+  // Chaves do job em qualquer ponto (`needs` com um job pulado deixa este pulado, e pulado conta como aprovado).
+  for (const l of job.filter((l) => /^ {4}\S/.test(l))) {
+    const chave = /^ {4}['"]?([\w-]+)['"]?\s*:/.exec(l)?.[1]
+    if (!chave || !CHAVES_DO_JOB.includes(chave)) desvios.push(`job: ${l.trim()}`)
+  }
   return desvios
 }
