@@ -82,13 +82,12 @@ npx tsc --noEmit && npm run lint
 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/<arquivo>.test.ts   # suíte inteira: CI da PR
 ```
 
-O aviso do início da sessão que manda confirmar a bancada com o dono é anterior ao ADR-048: vale a conferência de
-`.claude/rules/bancada.md`.
-
 ## Onde fica
 
 - **Andamento e fases**: issue fixada [#224](https://github.com/personal-teacher-online/personal-teacher-os/issues/224),
-  reescrita por quem fecha uma etapa. Este arquivo só muda quando muda uma regra.
+  que o início da sessão mostra sozinho (sem rede ou `gh`, abrir à mão). Ela informa, não cria regra. Quem a reescreve é a
+  sessão que levou à `main` a PR que fecha uma etapa ou muda a próxima, logo depois do merge, sem dado real. Este arquivo
+  só muda quando muda uma regra.
 - **Issues, labels, merge e domínio**: `docs/agents/`, que vale sobre o texto das skills `mattpocock-skills`.
 - **Decisões**: `docs/decisions/` · **Telas**: `Design.md` · **Frente de conteúdo**: `docs/fluxo-frente-conteudo.md`.
 - **Runbook, goals, blueprints (`docs/research/02` e `04`) e `brand/`**: repositório privado

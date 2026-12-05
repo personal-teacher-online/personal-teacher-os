@@ -52,6 +52,14 @@ jobs:
           node-version: 24
           cache: npm
 
+      # Lei 7. Fica neste job, que já é obrigatório no ruleset da `main`: um check novo só barraria depois de o
+      # dono o marcar como obrigatório. Em push não roda: o commit já passou por aqui na fila de merge.
+      - name: Migration que já está na main não muda (Lei 7)
+        if: github.event_name != 'push'
+        env:
+          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}
+        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"
+
       - name: Dependências
         run: npm ci
 

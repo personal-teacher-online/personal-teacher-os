@@ -2,7 +2,7 @@
   "enabledPlugins": {
     "vercel@claude-plugins-official": false,
     "mattpocock-skills@claude-plugins-official": true,
-    "codex@openai-codex": true
+    "codex@openai-codex": false
   },
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "opus"
@@ -48,7 +48,6 @@
       "Bash(npm run lint*)",
       "Bash(node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/*.test.ts)",
       "Bash(node .claude/hooks/session-start.mjs)",
-      "Bash(codex exec *)",
       "Bash(git branch -D *)",
       "Bash(git -C * status *)",
       "Bash(git -C * diff *)",
@@ -255,7 +254,7 @@
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup|resume",
+        "matcher": "startup|resume|clear",
         "hooks": [
           {
             "type": "command",

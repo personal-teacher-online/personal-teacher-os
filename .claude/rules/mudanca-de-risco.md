@@ -4,8 +4,8 @@ Antes de ligar o merge, **rode a skill `revisao-de-risco`** (agente novo, só le
 e com ou sem label `risco:*`:
 
 - **Risco**: dinheiro, ledger, fuso, RLS, migration (e `supabase/seed.sql`) ou envio.
-- **Trava**: `.github/`, `.claude/` (menos o texto de regra abaixo), `.githooks/`, `scripts/vazamento*`, `.gitleaks*`, `Dockerfile`, `next.config.ts` e o que decide o
-  veredito da CI: scripts de teste e lint do `package.json`, `package-lock.json`, `vitest*.config.ts`,
+- **Trava**: `.github/`, `.claude/` (menos o texto de regra abaixo), `.githooks/`, `scripts/vazamento*`, `.gitleaks*`, `.gitattributes`, `Dockerfile`, `next.config.ts` e o que decide o
+  veredito da CI: scripts de teste e lint do `package.json`, `package-lock.json`, `supabase/config.toml`, `vitest*.config.ts`,
   `eslint.config.mjs`, `tools/eslint/**`, `tsconfig*.json`, `tests/helpers/**`, `tests/fixtures/**`, todo `.ts` de
   `tests/` que não é `*.test.ts`, e teste removido, pulado ou tirado do padrão `tests/**/*.test.ts`. Outro arquivo que
   passe a decidir a CI entra nesta lista.
