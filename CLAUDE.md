@@ -46,7 +46,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 - **Google**: Agenda pela conta de cada professora (ADR-017); Drive e Slides por service account, sempre em cópia:
   nunca tocar o template primário (ADR-020).
 - **Pagamento**: Asaas, desligado por regra até o dono religar ("integração desligada" não é defeito). **Assinatura**: Autentique (ADR-029). **Curso**: Hotmart Club API (consulta diária + webhook).
-- **IA de texto**: Claude API com Structured Outputs (rascunho de aula usa JSON guiado, ADR-020); transcrição pela OpenAI e pesquisa de conteúdo pelo Gemini; prompt e modelo versionados em tabela e no repositório.
+- **IA de texto**: Claude API com Structured Outputs (rascunho de aula usa JSON guiado, ADR-020); transcrição de aula pela nativa do Meet (OpenAI só no `worker/` de auditoria) e pesquisa de conteúdo pelo Gemini; prompt e modelo versionados em tabela e no repositório.
 - **MCP do app**: ferramentas em lista fechada, usuário Postgres limitado. **Proibido** SQL arbitrário ou o MCP da
   Supabase com `service_role` em produção.
 

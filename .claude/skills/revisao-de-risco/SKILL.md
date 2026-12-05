@@ -34,8 +34,8 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
   scanner com regra a menos ou exceção nova; script de teste ou de lint que roda menos; `TZ=UTC` tirado da CI ou do
   container; usuário não-root ou cabeçalho de segurança removido.
 
-Se a PR muda esta skill ou `.claude/rules/mudanca-de-risco.md`, valem para ela o foco, os gatilhos e o fechamento de
-achado da versão da `main`.
+Se a PR muda esta skill, `.claude/rules/mudanca-de-risco.md` ou "Como o trabalho fecha" (`docs/agents/issue-tracker.md`),
+os três valem para ela inteiros na versão da `main` (`git show origin/main:<arquivo>`).
 
 ## 3. Depois da resposta
 
@@ -52,7 +52,8 @@ achado da versão da `main`.
 
 ## 4. A prova na PR
 
-Na "Conferência": `Revisão de risco por agente novo: head <commit revisado>, N achados, M corrigidos, K refutados`, e a
+Na "Conferência": `Revisão de risco por agente novo: head <commit revisado>, N achados, M corrigidos, K refutados, D decididos pelo
+dono, A em aberto, I em issue`, e a
 linha de cada releitura. Cole também o pedido usado, sem o diff, num bloco recolhido
 (`<details>`). Sem commit, pedido e contagem, vale como "não rodou". O último commit
 lido tem de ser o head da PR: push depois da última leitura anula a prova. Regra, permissão, hook ou passo de CI que mudou

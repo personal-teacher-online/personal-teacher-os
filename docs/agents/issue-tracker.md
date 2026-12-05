@@ -75,7 +75,8 @@ ADR-046, que troca a de 09/11/2026). As regras:
    skill `revisao-de-risco`, sem achado em aberto e com o último commit lido igual ao `headRefOid`, quando
    `.claude/rules/mudanca-de-risco.md` a exige. A sessão também
    liga o merge de mudança de regra (ADR-048), menos o da PR que criou o ADR-048 e o de afrouxamento fora do texto de
-   regra, que são do dono. PR com migration: depois de
+   regra, que são do dono. PR que muda esta seção, a skill ou `mudanca-de-risco.md` segue os três na versão
+   da `main`. PR com migration: depois de
    `git fetch`, o timestamp dela é maior que o último da `origin/main`, e de novo se outra migration entrar com o merge ligado
    (deixou de ser maior: desarmar, renomear e conferir de novo). Faltou uma: dizer qual e não ligar.
 2. **Ligar amarrado ao commit**: `gh pr merge <M> --match-head-commit <os 40 caracteres do head, por extenso> --auto --squash`.
