@@ -2,6 +2,7 @@ import { DateTime } from 'luxon'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { fmtBRL, fmtCivilDate, tzLabel } from '@/lib/format'
+import { valorDasAulasCents } from '@/lib/extrato/valor-das-aulas'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { DateField } from '@/components/DateField'
@@ -427,7 +428,7 @@ export default async function FichaProfessoraPage({
                       {DateTime.fromISO(st.period_end).setLocale('pt-BR').toFormat('dd/LL/yyyy')}
                     </td>
                     <td className="px-4 py-2 text-xs text-ink-600">
-                      {Number(st.audited_hours).toFixed(2)}h × {fmtBRL(st.rate_cents)}
+                      {Number(st.audited_hours).toFixed(2)}h de aula = {fmtBRL(valorDasAulasCents(st))}
                       {st.adjustments_cents !== 0 && ` + retroativo ${fmtBRL(st.adjustments_cents)}`}
                       {st.manual_adjustments_cents !== 0 && ` + ajuste ${fmtBRL(st.manual_adjustments_cents)}`}
                     </td>

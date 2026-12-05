@@ -10,10 +10,14 @@
 --    com o que o fechamento pagou: total − ajustes retroativos − ajustes
 --    manuais. Vale também para os extratos fechados antes desta migration,
 --    sem mexer em linha gravada. Só o laço retroativo mudou (marcado NOVO).
--- 3) Toda professora com valor/hora > 0 passa a ter vigência inicial
---    (1900-01-01, como a semente da F9): o cadastro deixa de ser o valor de
---    todas as datas quando não há vigência. O backfill congela o valor atual,
---    o mesmo que o fallback já usava, e nenhum número muda hoje.
+-- 3) Professora cadastrada com valor/hora > 0 nasce com vigência inicial
+--    (1900-01-01, como a semente da F9), e o backfill dá a mesma vigência a
+--    quem tem valor > 0 e não tinha: o cadastro deixa de ser o valor de todas
+--    as datas. O backfill congela o valor atual, o mesmo que o fallback já
+--    usava, e nenhum número muda hoje; para se o cadastro diverge do que um
+--    extrato fechado pagou.
+-- 4) delete_teacher apaga, com auditoria, as vigências de quem não tem
+--    história; a FK continua sem cascade.
 --
 -- Lei 9 (centavos), Lei 3 (conta no banco), Lei 8 (auditoria).
 
@@ -242,18 +246,11 @@ $function$;
 -- ---------------------------------------------------------------------------
 -- Sem vigência, _teacher_rate_on cai no cadastro para TODAS as datas, e editar
 -- o valor na ficha reescreveria a verdade dos períodos fechados. A vigência
--- inicial (1900-01-01) nasce com o valor do cadastro: no insert e, para quem
--- nasceu com 0 ou sem valor, na primeira vez que o valor passa a ser > 0.
--- Depois disso, mudar o valor é pela vigência só-futuro (admin_add_rate_period).
-
--- A vigência é da professora: sem ela, não significa nada. Só apaga professora
--- sem contrato, aula nem extrato (delete_teacher; as FKs dessas tabelas não
--- têm cascade), então a vigência que some junto nunca pagou nada. Sem o
--- cascade, toda professora nova ficaria impossível de apagar.
-alter table teacher_rate_periods
-  drop constraint teacher_rate_periods_teacher_id_fkey,
-  add constraint teacher_rate_periods_teacher_id_fkey
-    foreign key (teacher_id) references teachers (id) on delete cascade;
+-- inicial (1900-01-01) nasce com o valor do cadastro quando a professora é
+-- cadastrada, ainda sem nenhuma aula: não paga nada que já passou. Quem é
+-- cadastrada com 0 ou sem valor fica como hoje (vale o cadastro) até a admin
+-- criar uma vigência na ficha. Mudar o valor depois é pela vigência só-futuro
+-- (admin_add_rate_period).
 
 create or replace function public.teacher_initial_rate_period()
 returns trigger
@@ -264,30 +261,50 @@ as $$
 declare
   v_id uuid;
 begin
-  if exists (select 1 from teacher_rate_periods
-              where teacher_id = new.id and valid_from = date '1900-01-01') then
-    return null;
-  end if;
   insert into teacher_rate_periods (teacher_id, valid_from, rate_cents, created_by)
   values (new.id, date '1900-01-01', new.hourly_rate_cents, auth.uid())
+  on conflict (teacher_id, valid_from) do nothing
   returning id into v_id;
-  perform public.log_audit(auth.uid(), 'add_rate_period', 'teacher_rate_periods', v_id::text,
-    jsonb_build_object('teacher_id', new.id, 'valid_from', date '1900-01-01',
-                       'rate_cents', new.hourly_rate_cents,
-                       'origem', 'valor do cadastro (vigência inicial)'));
+  if v_id is not null then
+    perform public.log_audit(auth.uid(), 'add_rate_period', 'teacher_rate_periods', v_id::text,
+      jsonb_build_object('teacher_id', new.id, 'valid_from', date '1900-01-01',
+                         'rate_cents', new.hourly_rate_cents,
+                         'origem', 'valor do cadastro (vigência inicial)'));
+  end if;
   return null;
 end;
 $$;
 revoke execute on function public.teacher_initial_rate_period() from public, anon, authenticated;
 
 create trigger teachers_initial_rate_period
-  after insert or update of hourly_rate_cents on teachers
+  after insert on teachers
   for each row
   when (new.hourly_rate_cents > 0)
   execute function public.teacher_initial_rate_period();
 
 -- Backfill: quem tem valor > 0 e ainda não tem vigência inicial ganha uma com
 -- o valor atual (o mesmo que o fallback usa hoje: nenhum número muda).
+-- Antes, a conferência: se um extrato fechado dessa professora foi pago por
+-- outro valor do cadastro, a ficha foi editada depois, e congelar o valor de
+-- hoje viraria ajuste retroativo sem volta. A migration para e a dona decide
+-- qual valor vale antes de aplicar.
+do $$
+declare
+  v_divergentes text;
+begin
+  select string_agg(distinct t.id::text, ', ') into v_divergentes
+  from teachers t
+  join teacher_statements s on s.teacher_id = t.id and s.status = 'closed'
+  where t.hourly_rate_cents > 0
+    and not exists (select 1 from teacher_rate_periods trp
+                     where trp.teacher_id = t.id and trp.valid_from = date '1900-01-01')
+    and s.rate_cents is distinct from t.hourly_rate_cents;
+  if v_divergentes is not null then
+    raise exception 'Backfill da vigência inicial: extrato fechado pago por valor/hora diferente do cadastro atual nas professoras %; confira o valor certo antes de aplicar', v_divergentes;
+  end if;
+end;
+$$;
+
 with ins as (
   insert into teacher_rate_periods (teacher_id, valid_from, rate_cents)
   select t.id, date '1900-01-01', t.hourly_rate_cents
@@ -303,3 +320,71 @@ select null, 'add_rate_period', 'teacher_rate_periods', ins.id::text,
                           'rate_cents', ins.rate_cents,
                           'origem', 'backfill: valor do cadastro (vigência inicial)')
 from ins;
+
+-- ---------------------------------------------------------------------------
+-- 4) delete_teacher apaga também as vigências (corpo vigente: 20260715001200)
+-- ---------------------------------------------------------------------------
+-- Só apaga professora sem contrato, aula, janela nem extrato: as vigências dela
+-- nunca pagaram nada. A FK continua sem cascade (nenhum outro caminho apaga
+-- vigência em vigor), e cada vigência apagada fica no audit_log. Sem isto,
+-- toda professora nova, que agora nasce com vigência, ficaria impossível de
+-- apagar. Só o bloco marcado NOVO mudou.
+create or replace function public.delete_teacher(p_teacher uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_profile uuid;
+  v_name text;
+  v_owner boolean;
+  v_deps int;
+  v_vig record;
+begin
+  if public.app_role() <> 'admin' then
+    raise exception 'D10: só a administração remove professora';
+  end if;
+
+  select profile_id, display_name, is_owner into v_profile, v_name, v_owner
+  from teachers where id = p_teacher;
+  if not found then
+    raise exception 'professora não encontrada';
+  end if;
+  if v_owner then
+    raise exception 'a dona da escola não pode ser removida';
+  end if;
+
+  -- Qualquer história = dinheiro/agenda: NUNCA apagar em cascata (Lei 8).
+  select count(*) into v_deps from (
+    select 1 from contracts where teacher_id = p_teacher
+    union all select 1 from class_instances where teacher_id = p_teacher
+    union all select 1 from reschedule_windows where teacher_id = p_teacher
+    union all select 1 from teacher_statements where teacher_id = p_teacher
+  ) d;
+  if v_deps > 0 then
+    -- código estável para a action traduzir em "arquive em vez de apagar"
+    raise exception 'PROFESSORA_COM_HISTORICO';
+  end if;
+
+  -- NOVO: vigências de quem não tem história, uma a uma e auditadas.
+  for v_vig in
+    delete from teacher_rate_periods where teacher_id = p_teacher
+    returning id, valid_from, rate_cents
+  loop
+    perform public.log_audit(auth.uid(), 'remove_rate_period', 'teacher_rate_periods',
+      v_vig.id::text,
+      jsonb_build_object('teacher_id', p_teacher, 'valid_from', v_vig.valid_from,
+                         'rate_cents', v_vig.rate_cents, 'origem', 'delete_teacher'));
+  end loop;
+
+  delete from teacher_google_accounts where teacher_id = p_teacher; -- (FK já é cascade; explícito por clareza)
+  delete from teachers where id = p_teacher;
+
+  insert into audit_log (actor, action, entity, entity_id, diff)
+  values (auth.uid(), 'delete_teacher', 'teachers', p_teacher,
+          jsonb_build_object('display_name', v_name, 'profile_id', v_profile));
+
+  return v_profile;
+end;
+$$;

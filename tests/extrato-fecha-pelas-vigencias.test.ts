@@ -154,24 +154,34 @@ describe('vigência inicial de toda professora com valor/hora', () => {
     expect(seguinte.adjustments_cents).toBe(0)
   })
 
-  it('professora que nasce sem valor ganha a vigência quando o valor passa a existir, uma vez só', async () => {
+  it('professora cadastrada sem valor não ganha vigência ao receber valor depois (vale o cadastro, como antes)', async () => {
     const [t] = await sql`insert into teachers (hourly_rate_cents) values (0) returning id`
-    const teacherId = t.id as string
-    expect(await sql`select 1 from teacher_rate_periods where teacher_id = ${teacherId}`).toHaveLength(0)
-
-    await sql`update teachers set hourly_rate_cents = 8000 where id = ${teacherId}`
-    await sql`update teachers set hourly_rate_cents = 9000 where id = ${teacherId}`
-    const vig = await sql`
-      select valid_from::text as desde, rate_cents
-      from teacher_rate_periods where teacher_id = ${teacherId}`
-    expect(vig).toEqual([{ desde: '1900-01-01', rate_cents: 8000 }])
+    await sql`update teachers set hourly_rate_cents = 8000 where id = ${t.id}`
+    expect(await sql`select 1 from teacher_rate_periods where teacher_id = ${t.id}`).toHaveLength(0)
   })
 
-  it('professora sem história continua podendo ser apagada (a vigência sai junto)', async () => {
+  it('professora sem história continua podendo ser apagada, e a vigência sai com registro', async () => {
     const [t] = await sql`insert into teachers (hourly_rate_cents) values (10000) returning id`
+    const [vig] = await sql`select id from teacher_rate_periods where teacher_id = ${t.id}`
     const { error } = await admin.rpc('delete_teacher', { p_teacher: t.id })
     expect(error).toBeNull()
     expect(await sql`select 1 from teacher_rate_periods where teacher_id = ${t.id}`).toHaveLength(0)
+    const trilha = await sql`
+      select diff->>'origem' as origem from audit_log
+      where action = 'remove_rate_period' and entity_id = ${vig.id}::text`
+    expect(trilha).toEqual([{ origem: 'delete_teacher' }])
+  })
+
+  it('vigência de professora com história não some: apagar a professora é recusado', async () => {
+    const c = await createPrivateContract(sql)
+    const { error } = await admin.rpc('delete_teacher', { p_teacher: c.teacherId })
+    expect(error?.message).toContain('PROFESSORA_COM_HISTORICO')
+    expect(await sql`select 1 from teacher_rate_periods where teacher_id = ${c.teacherId}`).toHaveLength(1)
+  })
+
+  it('apagar a professora por fora da RPC não leva a vigência junto (a FK não tem cascade)', async () => {
+    const [t] = await sql`insert into teachers (hourly_rate_cents) values (10000) returning id`
+    await expect(sql`delete from teachers where id = ${t.id}`).rejects.toThrow(/foreign key/)
   })
 })
 

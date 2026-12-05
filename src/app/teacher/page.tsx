@@ -10,6 +10,7 @@ import { googleOAuthConfigFromEnv } from '@/lib/google/oauth'
 import { googleBusyForTeacher } from '@/lib/google/sync'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fmtBRL, tzLabel, tzSuffix } from '@/lib/format'
+import { valorDasAulasCents } from '@/lib/extrato/valor-das-aulas'
 import { one } from '@/lib/embed'
 import { aulaQueEncosta } from '@/lib/windows'
 import { conferirHoraCivil } from '@/lib/admin/hora-civil'
@@ -802,7 +803,7 @@ export default async function TeacherPage({
                     <span className="text-ink-600 first-letter:uppercase">{periodo}</span>
                     <span className="flex items-center gap-3">
                       <span className="text-xs text-ink-400">
-                        {horas} h × {fmtBRL(st.rate_cents)}
+                        {horas} h de aula = {fmtBRL(valorDasAulasCents(st))}
                         {ajustes !== 0 && ` + ajustes ${fmtBRL(ajustes)}`}
                       </span>
                       <span className="font-mono font-semibold text-ink-900 tabular-nums">{fmtBRL(st.total_cents)}</span>
