@@ -82,6 +82,25 @@ describe('migration que já está na main não muda', () => {
     expect(conferir('main').status).toBe(1)
   })
 
+  it('timestamp de amanhã passa', () => {
+    const amanha = new Date(Date.now() + 86_400_000).toISOString().replace(/\D/g, '').slice(0, 14)
+    repo.escrever(`supabase/migrations/${amanha}_amanha.sql`, 'select 1;\n')
+    const r = conferir('main')
+    expect(r.status, r.stderr).toBe(0)
+  })
+
+  it('arquivo fora do formato que já está na main não vira o "último"', () => {
+    repo.git('checkout', '-q', 'main')
+    repo.escrever('supabase/migrations/README.md', 'leia-me\n')
+    repo.git('add', '.')
+    repo.git('commit', '-q', '-m', 'readme')
+    repo.git('checkout', '-q', 'pr')
+    repo.git('merge', '-q', 'main')
+    repo.escrever('supabase/migrations/20260102000000_nova.sql', 'select 1;\n')
+    const r = conferir('main')
+    expect(r.status, r.stderr).toBe(0)
+  })
+
   it('timestamp muito no futuro barra (trancaria as próximas)', () => {
     repo.escrever('supabase/migrations/20990101000000_futuro.sql', 'select 1;\n')
     const r = conferir('main')
@@ -106,9 +125,9 @@ describe('migration que já está na main não muda', () => {
       "BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}\n",
     )
     expect(passo).toContain('\n        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n')
-    expect(passo).not.toContain('continue-on-error')
+    expect(passo).not.toMatch(/continue-on-error|shell:|working-directory:/)
     const cabecalho = obrigatorio.slice(0, obrigatorio.indexOf('\n    steps:'))
     // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
-    expect(cabecalho).not.toMatch(/^ {4}(if|continue-on-error|needs):/m)
+    expect(cabecalho).not.toMatch(/^ {4}(if|continue-on-error|needs|defaults):/m)
   })
 })

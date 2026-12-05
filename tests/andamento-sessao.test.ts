@@ -9,13 +9,13 @@ describe('andamento no início da sessão', () => {
   it('mostra a issue fixada e as PRs abertas', async () => {
     const texto = (
       await andamento(
-        buscador({ title: 'Andamento', body: 'Onde estamos\r\nFase 4', updatedAt: '2026-12-04T10:00:00Z' }, [
+        buscador({ title: 'Andamento', body: 'Onde estamos\r\nFase 4' }, [
           { number: 7, title: 'feat: tela nova', isDraft: true, isCrossRepository: false },
         ]),
       )
     ).join('\n')
     expect(texto).toContain('#7 feat: tela nova (rascunho)')
-    expect(texto).toContain('#224 (Andamento, editada em 2026-12-04)')
+    expect(texto).toContain('#224 (Andamento)')
     expect(texto).not.toContain('não pôde ser lida')
     expect(texto).toContain('Onde estamos\nFase 4')
   })
@@ -33,6 +33,10 @@ describe('andamento no início da sessão', () => {
 
   it('leitura parcial avisa que faltou uma parte', async () => {
     expect((await andamento(buscador(null, []))).join('\n')).toContain('não pôde ser lida')
+  })
+
+  it('issue lida com corpo vazio não conta como falha de leitura', async () => {
+    expect((await andamento(buscador({ title: 'a', body: '' }, []))).join('\n')).not.toContain('não pôde ser lida')
   })
 
   it('sem resposta do GitHub, não imprime nada', async () => {
