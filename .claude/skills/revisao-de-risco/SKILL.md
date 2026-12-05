@@ -57,24 +57,28 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
   (`git diff <revisado>..HEAD`). Mande junto os achados anteriores, sem a sua conclusão.
 - **Merge da `main` na branch, rebase ou amend**: a revisão recomeça inteira.
 - **Teto de 3 leituras válidas por PR, no total** (ADR-049): a completa, as de correção e as de um recomeço por
-  merge da `main`, rebase ou amend. Uma PR que substitui outra herda a conta dela e cita a anterior na
-  "Conferência". Leitura que não vale (seção 1, item 4: diff vazio, resposta vazia ou worktree mudada durante a
-  leitura) não conta, mas entra na "Conferência" com o que trouxe, e o Crítico ou Aviso dela continua obrigatório.
-- **Se a terceira leitura válida trouxer Crítico ou Aviso**, corrigido, refutado ou não, a sessão para de corrigir,
-  lista no corpo da PR o que restou em linguagem de negócio, com `arquivo:linha` e o que acontece na prática se
-  ficar como está, e **não liga o merge**: ele fica com o dono, na tela do GitHub. Não há quarta leitura sem ordem
-  dele em chat; correção que ele mandar passa por essa leitura. Push depois da terceira anula a prova (seção 4), o
-  que também deixa o merge com o dono.
+  merge da `main`, rebase ou amend. Uma PR substitui outra quando fecha a mesma issue ou leva commits ou trechos
+  do diff de uma PR fechada sem merge: herda a conta dela e cita a anterior na "Conferência". Leitura que não vale
+  (seção 1, item 4: diff vazio, resposta vazia ou worktree mudada durante a leitura) não conta, mas entra na
+  "Conferência" com o que trouxe, e o Crítico ou Aviso dela continua obrigatório; se ela vier depois da segunda
+  válida e trouxer Crítico ou Aviso, vale como a terceira para o item abaixo.
+- **Se a terceira leitura válida trouxer Crítico ou Aviso**, mesmo que depois seja refutado, a sessão lista no corpo
+  da PR o que restou em linguagem de negócio, com `arquivo:linha` e o que acontece na prática se ficar como está, e
+  **não liga o merge**: daí em diante ele é sempre do dono, na tela do GitHub. A sessão não corrige nem faz push
+  sem ordem dele em chat, e cada leitura a mais precisa de ordem nova dele. Se houver push depois da última leitura
+  (CI vermelha, migration a renomear), a PR lista cada commit não lido pela revisão e o que ele muda.
 
 ## 4. A prova na PR
 
 Na "Conferência", uma linha por leitura:
 
 ```
-Revisão de risco por agente novo, leitura X de 3: head <commit lido>, N achados, M corrigidos, K refutados, D decididos pelo dono, I em issue, L notas listadas, A em aberto
+Revisão de risco por agente novo, leitura X de 3: head <commit lido>, N achados, M corrigidos, K refutados, D decididos pelo dono, I em issue, L notas listadas, A em aberto, merge do dono: sim/não
 ```
 
-`A em aberto` conta Crítico e Aviso que não fecharam; Nota não corrigida entra em `L`. Achado aberto nunca é escrito
+`A em aberto` conta Crítico e Aviso que não fecharam; Nota não corrigida entra em `L`. "Merge do dono: sim" quando a
+terceira leitura válida trouxe Crítico ou Aviso; leitura além da terceira se escreve "leitura N (ordem do dono de
+<data>)". Achado aberto nunca é escrito
 como "sem achados". Cole também o pedido usado, sem o diff, num bloco recolhido (`<details>`). Sem commit, pedido e
 contagem, vale como "não rodou".
 

@@ -11,7 +11,7 @@ da reconstrução das regras a revisão não terminou sozinha: 14 leituras na #2
 parar à mão.
 
 A #227 chegou a escrever "Nota não segura o merge" e voltou atrás no meio da revisão ("achado de qualquer gravidade
-precisa fechar", commit `d4c98fe`), sem decisão do dono sobre o ponto. Agora a decisão é dele, e a classificação da
+precisa fechar"; commits `0640f0b` e `d4c98fe`, da branch dela, antes do squash), sem decisão do dono sobre o ponto. Agora a decisão é dele, e a classificação da
 gravidade ganhou trava escrita (item 1 da Decisão).
 
 ## Decisão
@@ -23,11 +23,15 @@ gravidade ganhou trava escrita (item 1 da Decisão).
    afrouxada"; na dúvida, Aviso); a sessão não rebaixa Crítico ou Aviso e trata como Aviso a Nota que toca esses
    pontos; e o que já existia fora do pedido vira issue `divida`, qualquer que seja a gravidade.
 2. **Teto de 3 leituras válidas por PR, no total**: a completa, as de correção e as de um recomeço por merge da
-   `main`, rebase ou amend. A PR que substitui outra herda a conta dela. Leitura que não vale (diff vazio, resposta
-   vazia, worktree mudada durante a leitura) não conta, mas fica registrada, e o Crítico ou Aviso dela continua
-   obrigatório. Se a terceira trouxer Crítico ou Aviso, mesmo corrigido ou refutado, a sessão para de corrigir,
-   lista o que restou em linguagem de negócio (com `arquivo:linha` e o que acontece na prática se ficar como está) e
-   não liga o merge: ele fica com o dono, na tela do GitHub. Quarta leitura, só com ordem dele em chat.
+   `main`, rebase ou amend. A PR que substitui outra (fecha a mesma issue ou leva commits ou trechos do diff de uma
+   PR fechada sem merge) herda a conta dela. Leitura que não vale (diff vazio, resposta vazia, worktree mudada
+   durante a leitura) não conta, mas fica registrada, e o Crítico ou Aviso dela continua obrigatório; se vier depois
+   da segunda válida com Crítico ou Aviso, vale como a terceira. Se a terceira válida trouxer Crítico ou Aviso,
+   mesmo que depois seja refutado, a sessão lista o que restou em linguagem de negócio (com `arquivo:linha` e o que
+   acontece na prática se ficar como está) e não liga o merge: daí em diante ele é sempre do dono, na tela do
+   GitHub. A sessão não corrige nem faz push sem ordem dele em chat, e cada leitura a mais precisa de ordem nova
+   dele. Push depois da última leitura (CI vermelha, migration a renomear) é listado na PR, commit a commit, como
+   não lido pela revisão. A linha da prova ganha "merge do dono: sim/não".
 
 Não muda: regra afrouxada é sempre Crítico e só fecha dos três jeitos da skill; a sessão não liga merge com Crítico
 ou Aviso em aberto; a "Conferência" tem uma linha por leitura e nunca registra achado aberto como "sem achados"; a CI,
@@ -49,5 +53,8 @@ o check "scanner protegido", o label `dono-liberou`, os hooks e a lista de coman
 - Mais PRs podem terminar com o merge na mão do dono: as que chegam à terceira leitura com problema de verdade, e as
   que precisam de push depois dela (CI vermelha, migration a renomear porque outra entrou na `main`), porque o push
   anula a prova.
+- A PR que espera o merge do dono continua aberta e ocupa a única frente de código até ele decidir.
+- Um merge da `main` ou rebase depois de duas leituras faz da terceira uma leitura completa, que tende a achar algo e
+  entregar o merge ao dono: vale evitar recomeço no fim da revisão.
 - O modelo de PR (`.github/`) não ganhou seção para a lista de Notas: ela vai no corpo, com o título que a skill dá.
 - Substitui, no ADR-048, a exigência de fechar toda Nota antes do merge e a releitura sem limite.

@@ -13,7 +13,7 @@ e com ou sem label `risco:*`:
   Lei, Stack, trava ou forma de trabalhar.
 
 Fica fora a mudança só de texto em documento que não é regra (`Design.md`, runbook). Sem a prova da revisão na
-"Conferência", com Crítico ou Aviso em aberto, ou com Crítico ou Aviso trazido pela terceira leitura, a sessão não
+"Conferência", com Crítico ou Aviso em aberto, ou com Crítico ou Aviso trazido pela terceira leitura válida, a sessão não
 liga o merge. Nota não segura o merge, e a revisão tem teto de 3 leituras por PR (skill, seção 3; ADR-049).
 
 **Só com o dono**: scanner, `.githooks/`, `.claude/rules/dados-de-teste.md`, `scanner-protegido.yml` e a configuração do
