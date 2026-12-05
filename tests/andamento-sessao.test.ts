@@ -33,11 +33,14 @@ describe('andamento no início da sessão', () => {
     expect(texto).toContain('(cortado; texto inteiro na issue)')
   })
 
-  it('texto no limite, contado por caractere, não leva o aviso de cortado', async () => {
-    const body = '\u{1F600}'.repeat(5990)
-    const texto = (await andamento(buscador({ title: 'a', body }, []))).join('\n')
-    expect(texto).toContain(body)
+  it('texto no limite não leva o aviso de cortado, e o teto conta como o tamanho do texto', async () => {
+    const noLimite = 'a'.repeat(5998) + '\u{1F600}'
+    const texto = (await andamento(buscador({ title: 'a', body: noLimite }, []))).join('\n')
+    expect(texto).toContain(noLimite)
     expect(texto).not.toContain('cortado')
+    const soEmoji = (await andamento(buscador({ title: 'a', body: '\u{1F600}'.repeat(5990) }, []))).join('\n')
+    expect(soEmoji).toContain('cortado')
+    expect(soEmoji.length).toBeLessThan(6500)
   })
 
   it('título de PR de fora não entra no contexto da sessão', async () => {

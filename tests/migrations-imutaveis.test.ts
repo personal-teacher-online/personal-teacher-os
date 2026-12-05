@@ -131,6 +131,14 @@ describe('migration que já está na main não muda', () => {
       ci.replace('\njobs:', '\nenv:\n  NODE_OPTIONS: --require ./falso.js\n\njobs:'),
       ci.replace("        if: github.event_name != 'push'\n", "        if: github.event_name != 'push'\n        shell: sh\n"),
       ci.replace('          BASE: ', '          OUTRA: x\n          BASE: '),
+      ci.replace('      - name: Migration que já está na main não muda (Lei 7)\n', '      - continue-on-error: true\n'),
+      ci.replace('\njobs:', '\nenv:\n  GIT_LITERAL_PATHSPECS: 1\n\njobs:'),
+      ci.replace('      TZ: UTC', '      GIT_LITERAL_PATHSPECS: 1\n      TZ: UTC'),
+      ci.replace('          fetch-depth: 0\n', '          fetch-depth: 0\n          ref: main\n'),
+      ci.replace('      - name: Dependências\n        run: npm ci\n', '').replace(
+        '      # Lei 7.',
+        '      - name: Dependências\n        run: npm ci\n\n      # Lei 7.',
+      ),
     ]
     for (const caso of casos) expect(desviosDaChamada(caso)).not.toEqual([])
   })
@@ -144,6 +152,9 @@ function desviosDaChamada(ci: string): string[] {
   const desvios: string[] = []
   // `defaults` em qualquer ponto do workflow muda o shell ou a pasta de todos os passos.
   if (/^['"]?defaults['"]?\s*:/m.test(ci)) desvios.push('defaults no workflow')
+  // `env` no topo vale para todos os passos; variável do git muda o que o `git diff` do script enxerga.
+  if (/^['"]?env['"]?\s*:/m.test(ci)) desvios.push('env no topo do workflow')
+  if (/^\s+['"]?GIT_[A-Z_]+['"]?\s*:/m.test(ci)) desvios.push('variável GIT_ no workflow')
   // NODE_OPTIONS só para memória (o tsc usa); `--require` ou `--import` trocariam o que o node roda.
   for (const linha of ci.match(/^.*NODE_OPTIONS.*$/gm) ?? []) {
     if (!/^\s+NODE_OPTIONS: --max-old-space-size=\d+$/.test(linha)) desvios.push(`NODE_OPTIONS: ${linha.trim()}`)
@@ -156,15 +167,22 @@ function desviosDaChamada(ci: string): string[] {
   if (!job.includes('name: tsc + lint + suíte')) desvios.push('o job não é o obrigatório')
   // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
   for (const m of job.matchAll(/^ {4}['"]?(if|continue-on-error|needs|defaults)['"]?\s*:/gm)) desvios.push(`job: ${m[1]}`)
-  const passo = job.split(/\n {6}- /).find((p) => p.includes('migrations-imutaveis.mjs'))
-  if (!passo) return [...desvios, 'o passo saiu do job obrigatório']
+  const passos = job.split(/\n {6}- /)
+  const indice = passos.findIndex((p) => p.includes('migrations-imutaveis.mjs'))
+  if (indice < 0) return [...desvios, 'o passo saiu do job obrigatório']
+  // Logo depois de checkout e setup-node: antes do `npm ci`, nenhum script do package.json mexe no ambiente.
+  if (indice !== 3) desvios.push('o passo não é o primeiro depois de checkout e setup-node')
+  if (/^\s+['"]?ref['"]?\s*:/m.test(passos[1] ?? '')) desvios.push('checkout com ref: HEAD deixaria de ser a PR')
+  const passo = passos[indice]
   const esperado = [
+    'name: Migration que já está na main não muda (Lei 7)',
     "        if: github.event_name != 'push'",
     '        env:',
     "          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}",
     '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"',
   ]
-  const linhas = passo.split('\n').slice(1).filter((l) => l.trim() && !l.trim().startsWith('#'))
+  // A primeira linha (a do traço) entra na comparação: ela também pode trazer uma chave do passo.
+  const linhas = passo.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'))
   if (linhas.join('\n') !== esperado.join('\n')) desvios.push('o passo não é exatamente o esperado')
   return desvios
 }
