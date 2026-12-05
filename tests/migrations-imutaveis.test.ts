@@ -126,9 +126,9 @@ describe('migration que já está na main não muda', () => {
     )
     expect(passo).toContain('\n        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n')
     expect(passo).not.toMatch(/continue-on-error|shell:|working-directory:/)
-    expect(ci.slice(0, ci.indexOf('\njobs:')), '`defaults` no workflow muda o passo').not.toMatch(/^defaults:/m)
+    expect(ci.slice(0, ci.indexOf('\njobs:')), '`defaults` no workflow muda o passo').not.toMatch(/^['"]?defaults['"]?\s*:/m)
     const cabecalho = obrigatorio.slice(0, obrigatorio.indexOf('\n    steps:'))
     // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
-    expect(cabecalho).not.toMatch(/^ {4}(if|continue-on-error|needs|defaults):/m)
+    expect(cabecalho).not.toMatch(/^ {4}['"]?(if|continue-on-error|needs|defaults)['"]?\s*:/m)
   })
 })

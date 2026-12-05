@@ -61,3 +61,4 @@ automática. O Codex não volta.
 - Ficam para quem mexe na configuração: o plugin do Codex e a permissão `codex exec` no `.claude/settings.json`.
 - O texto do início da sessão (`.claude/hooks/session-start.mjs`) ainda fala em confirmar a bancada com o dono; fica
   para a PR 2, que já mexe nesse hook.
+- Feito na PR 2 (#231): o plugin do Codex, a permissão `codex exec` e o texto do início da sessão.

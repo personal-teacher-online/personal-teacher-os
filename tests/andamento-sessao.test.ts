@@ -36,9 +36,12 @@ describe('andamento no início da sessão', () => {
   })
 
   it('issue lida com corpo vazio não conta como falha de leitura', async () => {
-    const texto = (await andamento(buscador({ title: 'a', body: '' }, []))).join('\n')
-    expect(texto).not.toContain('não pôde ser lida')
-    expect(texto).toContain('está sem texto')
+    for (const body of ['', '  \n']) {
+      const texto = (await andamento(buscador({ title: 'a', body }, []))).join('\n')
+      expect(texto).not.toContain('não pôde ser lida')
+      expect(texto).toContain('está sem texto')
+      expect(texto).not.toContain('Retrato do andamento')
+    }
   })
 
   it('sem resposta do GitHub, não imprime nada', async () => {
