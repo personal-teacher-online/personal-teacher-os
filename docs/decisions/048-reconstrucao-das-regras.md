@@ -35,11 +35,14 @@ automática. O Codex não volta.
 - **Mudar uma regra não espera mais o clique do dono no GitHub.** O clique não funcionava como conferência (ADR-041).
   No lugar: o plano aprovado por ele antes, a revisão por agente novo, que trata regra afrouxada como Crítico, e a linha
   em linguagem de negócio na PR. Afrouxamento que ele não decidiu em chat não fecha o achado, e a sessão não liga o merge.
+  Afrouxar permissão, CI, hook ou scanner continua com o merge do dono.
 - **As antigas Leis 5, 10 e 11 saem da lista das invioláveis.** Mudá-las pede decisão do dono e ADR
   novo, que passa pela revisão de risco.
 - **Documento que não é regra (`Design.md`, runbook) muda sem revisão de risco.** O runbook mora no
   repositório privado, fora também do portão de deploy: erro nele só aparece quando o dono ou a sessão o segue.
 - **A revisão por outro fornecedor acaba de vez**, não só "enquanto não houver Codex". Fica a independência de contexto.
+- **Deixa de ser proibido ter duas PRs com migration abertas**, se o dono abrir exceção à frente única. No lugar: antes de
+  ligar o merge, a sessão confere que o timestamp é maior que o último da `main`.
 - **Depois de uma correção, o revisor relê só o que mudou**, não a PR inteira. Commit revisado fora do histórico refaz a
   revisão completa.
 - **A sessão usa a bancada local sem esperar o dono dizer "bancada livre".** No lugar: uma frente de código por vez, a

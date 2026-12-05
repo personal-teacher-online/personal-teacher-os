@@ -12,7 +12,7 @@ usando nela, e duas suítes ao mesmo tempo se derrubam. `supabase stop` derruba 
 de todas. Antes de `supabase start`, `stop` ou `db reset`, de `npm run e2e:bancada` (que reseta por dentro), da bancada visual e da suíte,
 veja se há processo deste projeto rodando:
 
-- Mac: `pgrep -fl 'supabase|vitest|worker/|scripts/preview|standalone|next (dev|build|start)'`; em caso de dúvida,
+- Mac: `pgrep -fl 'supabase|vitest|worker/|scripts/preview|standalone|next-server|next (dev|build|start)'`; em caso de dúvida,
   `lsof -a -p <pid> -d cwd` diz de que pasta é
 - Windows: `Get-CimInstance Win32_Process -Filter "name='node.exe'" | Select-Object CommandLine`
 

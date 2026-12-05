@@ -39,12 +39,15 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
 - Confira cada achado contra o código. Crítico ou Aviso: corrija (com teste, quando há código) ou refute com o
   `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
 - **Regra afrouxada só fecha de três jeitos**: a regra volta; o achado é refutado com a linha que prova que ela
-  continua valendo; ou o dono decidiu **aquele** afrouxamento em chat. No último caso a PR diz a data, o que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue.
-- **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado:
-  `git fetch origin` e `git log -p --diff-merges=remerge HEAD --not <revisado> origin/main` (deixa de fora só o que já
-  está na `main` e mostra conflito resolvido à mão). Mande junto os achados anteriores, sem a sua conclusão. Merge limpo da
-  `main` mostra só o cabeçalho, sem diff: registre "merge limpo" com o commit novo e, se a PR tem migration, confira que ela continua com
-  o último timestamp. Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
+  continua valendo; ou, **só para texto de regra**, o dono decidiu **aquele** afrouxamento em chat, e a PR diz a data, o
+  que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Afrouxar permissão, CI, hook ou
+  scanner fica em aberto: o merge é do dono, na tela do GitHub.
+- **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado. Rode `git fetch origin`
+  e `git log -p --diff-merges=remerge HEAD --not <revisado> origin/main`, que deixa de fora só o que já está na `main` e
+  mostra conflito resolvido à mão. Mande junto os achados anteriores, sem a sua conclusão.
+- **Merge limpo da `main`** mostra só o cabeçalho, sem diff. Se ele não mexeu em arquivo, função ou tabela que a PR também
+  altera, registre "merge limpo" com o commit novo; se mexeu, o agente novo relê a PR inteira.
+- Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
 
 ## 4. A prova na PR
 

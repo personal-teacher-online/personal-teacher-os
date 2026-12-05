@@ -88,7 +88,7 @@ revisão por módulo):
   ou no pé some no slide. ⚠️ **A conferência automática NÃO pega isso** — a régua `faixa`
   não disparou uma vez em 194 conferências. Quem segura é o prompt (`CARD_DE_VOCABULARIO`) e
   o olho.
-- **Texto dentro da foto:** segue `docs/decisions/025-texto-de-ia-em-foto-de-aula.md` —
+- **Texto dentro da foto:** segue `docs/decisions/026-texto-de-ia-em-foto-de-aula.md` —
   palavra curta **ditada** no prompt quando o texto É o conteúdo da aula, sim; texto que o
   modelo **inventa** (país, marca, brasão, frase longa), nunca. Grafia é conferida a olho.
 
