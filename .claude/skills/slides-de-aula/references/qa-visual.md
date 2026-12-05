@@ -77,7 +77,7 @@ todo item é invisível para máquina:
 
 ## 3. Adversário
 
-- Roda em **`codex exec`**, com o artefato + schema + checklist — **nunca o repo inteiro**
+- Roda num **agente novo** (ADR-047), com o artefato + schema + checklist — **nunca o repo inteiro**
   (é o que segura o custo, ~6k tokens por aula).
 - Modelo de manifesto: `qa/rodada-adversarial-LEIA-PRIMEIRO.md`. O que copiar dele:
   - **regra anti-ancoragem** — as análises de quem implementou são parte do RÉU, não do

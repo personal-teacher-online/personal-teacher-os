@@ -1,6 +1,6 @@
 # ADR-047 — Sem a assinatura do Codex, a revisão de risco passa a ser de um agente novo
 
-**Data:** 04/12/2026 · **Status:** aceita com o merge desta PR, feito pelo dono (decisão dele em chat, em 04/12/2026, num cartão de escolha da thread do login novo)
+**Data:** 04/12/2026 · **Status:** aceita com o merge desta PR, feito pelo dono (decisão dele em chat, em 04/12/2026, num cartão de escolha da thread do login novo); a volta do Codex como revisor padrão e o merge de regra reservado ao dono foram substituídos pelo ADR-048 (04/12/2026)
 
 ## Contexto
 

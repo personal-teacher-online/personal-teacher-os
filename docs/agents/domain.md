@@ -4,8 +4,9 @@ Como as skills de engenharia leem a documentação de domínio deste repositóri
 
 ## Antes de explorar, ler
 
-- **`CLAUDE.md`**: as Leis do projeto, que valem como decisões já tomadas, e as armadilhas medidas da bancada.
-- **`AGENTS.md`**: as invariantes em resumo e a régua de legibilidade das telas.
+- **`AGENTS.md`**: as Leis do projeto, que valem como decisões já tomadas, e a régua de legibilidade das telas.
+- **`CLAUDE.md`**: o produto, a stack com o ADR de cada decisão e como se trabalha. As armadilhas da bancada estão em
+  `.claude/rules/bancada.md`.
 - **`docs/decisions/`**: os ADRs que tocam a área em que se vai trabalhar. Neste repositório os ADRs moram
   aqui, não em `docs/adr/`; ADR novo segue a numeração (`NNN-titulo.md`: contexto, decisão, consequência).
 - **`GLOSSARY.md`** na raiz, quando existir.
@@ -42,5 +43,5 @@ está em nenhum dos dois, ou a linguagem é inventada (repensar), ou há uma lac
 
 ## Apontar conflito com decisão registrada
 
-Se a saída contradiz um ADR ou uma Lei do `CLAUDE.md`, dizer isso às claras, em vez de passar por cima em
+Se a saída contradiz um ADR ou uma Lei do `AGENTS.md`, dizer isso às claras, em vez de passar por cima em
 silêncio. Tarefa que pareça exigir violar uma Lei para e pergunta ao dono.

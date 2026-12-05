@@ -1,0 +1,43 @@
+---
+paths:
+  - "supabase/**"
+  - "tests/**"
+  - "worker/**"
+---
+
+# Bancada local: armadilhas medidas
+
+A bancada (Supabase em 54321/54322) é uma só para todas as worktrees: `db reset` apaga o que outra sessão estiver
+usando nela, e duas suítes ao mesmo tempo se derrubam. A suíte oficial de cada PR é a da CI.
+
+**Reset e suíte**
+- Depois de `npx supabase db reset`, espere uns 60 s: os containers ainda reiniciam e a suíte chove falha falsa.
+- Uma rodada da suíte por reset: rodadas seguidas acumulam resíduo e dão flake.
+- 502 ou `AuthRetryableFetchError` depois do reset: `docker restart supabase_kong_personal-teacher-os` (o Kong guardou
+  o IP velho do GoTrue).
+- O reset apaga os prompts publicados: `npm run prompts:publish` antes de qualquer corrida, senão o Gemini transcreve
+  e toda análise falha.
+- O vitest não carrega env no Windows: `node --env-file=.env.local node_modules/vitest/vitest.mjs run`.
+
+**Worker e prints**
+- Worker contra produção é `worker:pesquisa:prod`; sem `:prod` ele enche o banco local sem dar erro. Corrida local vai
+  com `--criador=` e `--rede=`.
+- Print de gate nunca depois da suíte, que grava fixtures `pauta:` no mesmo banco. Ordem: reset, seed, corrida real,
+  prints e só então a suíte.
+- **Bancada visual** (`output: standalone`: `next start` não serve os estáticos e `next dev` estoura o heap): matar o
+  servidor velho na porta 3000, `next build`, copiar `.next/static` e `public/` para `.next/standalone/` e rodar
+  `node --env-file=.env.local .next/standalone/server.js`.
+
+**Migration**
+- Migration nova leva timestamp posterior ao último. O que está aplicado se confere em
+  `supabase_migrations.schema_migrations`, nunca por conta em documento; selo de imutabilidade não vai no arquivo.
+- Função nova nasce executável por `PUBLIC`. Todo `create function` revoga `EXECUTE` nominalmente, na mesma migration;
+  quem vigia é `tests/acl-higiene.test.ts`. O padrão do Postgres até se muda sem superusuário
+  (`ALTER DEFAULT PRIVILEGES FOR ROLE ... REVOKE`, só na forma global, sem `IN SCHEMA`), mas a casa não usa: pegaria
+  também as funções futuras de extensão (`20260804000200_higiene_acl_anon.sql`, item 4).
+- Teste de ACL de função no banco local é falso-verde (o privilégio padrão que abre só existe em produção): sondar lá.
+- Migrations com nome anonimizado (ADR-039) diferem, por decisão, do que produção aplicou, e nenhuma ferramenta acusa.
+  No `db reset` o backfill de uma delas não acha linha, e o fuso da professora vem do seed. Lista no ADR.
+
+**Fim de linha**: checkout em LF (`git config core.autocrlf false` no Windows). CRLF quebra o `.githooks/pre-commit` no
+Mac e no Linux e suja o diff inteiro.

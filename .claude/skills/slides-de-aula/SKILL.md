@@ -109,7 +109,7 @@ deck. Ferramentas prontas em `qa/varredura/` (`manifest.py`, `sheet.py`, `fio.py
 de varrer, é o catálogo de defeitos a procurar. Facecam: `node scripts/images/facecam-qa.ts
 <aula>.json`, **uma aula por vez**.
 
-**Adversário** — GPT-5.6 Sol via `codex exec`, alimentado só com o artefato + schema +
+**Adversário** — agente novo, sem o contexto de quem escreveu (ADR-047), alimentado só com o artefato + schema +
 checklist, nunca o repo inteiro. Manifesto anti-ancoragem: `qa/rodada-adversarial-LEIA-PRIMEIRO.md`.
 
 > **Regra de ouro:** toda garantia visual dada sem ter convertido para PNG e olhado é uma
@@ -121,11 +121,8 @@ Receitas completas (comandos, dpi, montagem de folha de contato): `references/qa
 
 Cada uma custou horas. Detalhe e sintoma em `references/armadilhas.md`.
 
-- **`codex exec` em background trava** em `Reading additional input from stdin` — sempre
-  `< /dev/null`. Prova de vida é **arquivo novo crescendo em `~/.codex/sessions/`**, nunca
-  "o processo existe".
 - **NUNCA ler parecer com `tail`.** Os achados críticos ficam no **TOPO**. Um truncamento já
-  produziu um falso "zero críticos" — eram 9. Parecer íntegro se recupera do rollout `.jsonl`.
+  produziu um falso "zero críticos" — eram 9.
 - **`pptxgenjs sizing:cover` é no-op sob Node.** Sem o `coverImage` do repo, toda foto sai
   **esticada**.
 - **Medir título por contagem de caracteres é cego à CAIXA ALTA.** Use a tabela de glifos

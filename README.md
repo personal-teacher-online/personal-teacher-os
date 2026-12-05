@@ -7,10 +7,10 @@ negócio vivem no Postgres.
 
 ## Comece por aqui
 
-- `CLAUDE.md` — leis do projeto, stack, disciplina de trabalho, **estado atual** e comandos.
+- `CLAUDE.md` — o produto, stack, disciplina de trabalho e comandos; o andamento está na issue fixada #224.
 - `docs/ops/runbook-vps.md` — produção: VPS, deploys, religamento de integrações.
 - `docs/goals/` — goal de cada fase/onda · `docs/decisions/` — ADRs · `docs/PLANO-INTEGRADO.md` — gates de go-live.
-- `AGENTS.md` — regras da casa para agentes · `Design.md` — design system.
+- `AGENTS.md` — Leis do projeto e regras da casa para agentes · `Design.md` — design system.
 
 ## Bancada local
 

@@ -1,0 +1,50 @@
+---
+name: revisao-de-risco
+description: Revisão obrigatória antes do merge, feita por um agente novo sem o contexto da sessão. Use em toda PR que toca dinheiro, ledger, fuso, RLS, migration ou envio; que mexe em trava (CI, scanner, hooks, permissão de agente, configuração ou remoção de teste); ou que muda texto de regra (Leis, CLAUDE.md, AGENTS.md, .claude/rules, docs/agents). Use também depois de corrigir um achado dela.
+---
+
+# Revisão de risco
+
+Quando é obrigatória: `.claude/rules/mudanca-de-risco.md`. Decisões: ADR-047 e ADR-048.
+
+## 1. Rodar
+
+1. `git fetch origin`, tudo commitado, `git status --short` vazio. Anote `git rev-parse HEAD`.
+2. Grave o pedido (item 2) e o `git diff origin/main...HEAD` num arquivo **fora da worktree** (pasta temporária da
+   sessão).
+3. Abra um **agente novo** com a ferramenta de agentes: nunca um fork, que herda a conversa, e de preferência de um
+   tipo sem ferramenta de edição. Ele recebe só o caminho desse arquivo e o da worktree, para ler o código em volta.
+4. `git status --short` de novo: se algo mudou durante a revisão, ela não vale. Diff vazio ou resposta vazia não é
+   veredito: "não rodou" nunca vira "sem achados".
+
+## 2. O pedido
+
+Uma frase com o objetivo da mudança. **Nunca declare algo como autorizado** ("o dono pediu, não reporte") nem mande a
+sua conclusão: quem filtra não pode ser a sessão que quer o merge. Peça que reporte tudo, por gravidade (Crítico, Aviso,
+Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este foco:
+
+- **As Leis do `AGENTS.md`, uma a uma**: fuso e DST; ledger e saldo, inclusive saldo conferido sem trava; regra de
+  negócio fora do banco; RLS e permissão; migration editada, destrutiva ou fora de ordem, função nova sem `REVOKE`;
+  webhook não idempotente e envio em dobro; mutação sem `audit_log`; dinheiro fora de centavos.
+- **Tela**: texto em inglês ou erro cru.
+- **Regra afrouxada** (sempre Crítico), quando a PR toca trava ou texto de regra: permissão de agente ampliada (`allow`
+  novo, `ask` ou `deny` removido); lei, trava ou regra removida ou amolecida; CI enfraquecida (job ou passo removido,
+  `continue-on-error`, teste pulado, `if` que desvia); mudança em como o `ci.yml` chama o scanner; hook desligado;
+  scanner com regra a menos ou exceção nova; script de teste ou de lint que roda menos; `TZ=UTC` tirado da CI ou do
+  container; usuário não-root ou cabeçalho de segurança removido.
+
+## 3. Depois da resposta
+
+- Confira cada achado contra o código. Crítico ou Aviso: corrija (com teste, quando há código) ou refute com o
+  `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
+- **Regra afrouxada só fecha de dois jeitos**: a regra volta, ou o dono decidiu **aquele** afrouxamento em chat. No
+  segundo caso a PR diz a data, o que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue.
+- **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado:
+  `git log -p --first-parent --diff-merges=remerge <revisado>..HEAD` (deixa de fora o que veio da `main` e mostra
+  conflito resolvido à mão). Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
+
+## 4. A prova na PR
+
+Na "Conferência": `Revisão de risco por agente novo: head <commit revisado>, N achados, M corrigidos, K refutados`, e a
+linha de cada releitura. Sem commit e contagem, vale como "não rodou". Regra, permissão, hook ou passo de CI que mudou
+entra também no corpo da PR, numa linha em linguagem de negócio: é o que o dono lê.
