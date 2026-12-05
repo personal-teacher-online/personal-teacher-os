@@ -18,7 +18,7 @@ paths:
 - **Limpeza só do que o próprio teste criou**: filtrar pelo aluno, aula ou encontro do caso, nunca por prefixo
   que alcança dado de outro teste rodando em paralelo.
 - **Local, só o que você tocou**: `node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/<arquivo>.test.ts`
-  e `npx tsc --noEmit`. A bancada é uma só: suíte completa, `supabase db reset` e `supabase start/stop` só com
-  "bancada livre" dita pelo dono (`CLAUDE.md`, "Convivência e travas"). A suíte inteira roda no CI da PR.
+  e `npx tsc --noEmit`. A suíte inteira roda no CI da PR. Antes de rodá-la aqui, ou de
+  `supabase db reset`, ler `.claude/rules/bancada.md`: a bancada é uma só para todas as worktrees.
 - **CI vermelha**: ler o passo que falhou (`gh run view <id> --log-failed`) antes de mexer, e separar ambiente
   de teste de produto. Se o teste achou um bug, o bug é o problema, não o teste.

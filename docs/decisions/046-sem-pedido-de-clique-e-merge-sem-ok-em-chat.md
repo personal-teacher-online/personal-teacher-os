@@ -1,6 +1,6 @@
 # ADR-046 — A configuração do agente deixa de pedir clique, e o merge deixa de esperar OK em chat
 
-**Data:** 17/11/2026 · **Status:** aceita com o merge desta PR; a configuração nova vale em cada pasta de trabalho assim que o arquivo muda nela, ou seja, na worktree desta PR desde o commit e nas demais depois do merge (decisão do dono em chat, em 17/11/2026, depois de ver item a item o que cada trava protege e o veredito da revisão independente)
+**Data:** 17/11/2026 · **Status:** aceita com o merge desta PR; a configuração nova vale em cada pasta de trabalho assim que o arquivo muda nela, ou seja, na worktree desta PR desde o commit e nas demais depois do merge (decisão do dono em chat, em 17/11/2026, depois de ver item a item o que cada trava protege e o veredito da revisão independente); a regra "bancada livre" e a revisão do Codex, citadas abaixo, foram substituídas pelo ADR-048 (04/12/2026)
 
 ## Contexto
 

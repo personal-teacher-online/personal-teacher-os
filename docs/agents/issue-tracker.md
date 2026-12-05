@@ -9,9 +9,10 @@ pessoa, e-mail, telefone, CPF ou CNPJ, IP e usuário da VPS, segredo) não entra
 nome ("a dona", "a professora", "a aluna"), `<servidor>` no lugar da máquina, valor inventado no lugar do
 real. As formas aceitas estão em `.claude/rules/dados-de-teste.md`. Texto em português.
 
-Toda issue que mexe numa Lei do `CLAUDE.md` leva o label `risco:*` correspondente: `risco:dinheiro`,
-`risco:ledger`, `risco:fuso`, `risco:rls`, `risco:migration`, `risco:envio`. Só uma PR aberta pode conter
-migration por vez; issue com `risco:migration` espera a anterior entrar.
+Toda issue que mexe numa Lei do `AGENTS.md` leva o label `risco:*` correspondente: `risco:dinheiro`,
+`risco:ledger`, `risco:fuso`, `risco:rls`, `risco:migration`, `risco:envio`. Uma frente de código por vez:
+uma PR aberta que mude algo além de documentação (migration, CI, prompt e texto de regra contam); pesquisa e documentação podem correr
+ao lado.
 
 Comentário em PR é do dono: agente registra no corpo da PR ou na issue.
 
@@ -55,9 +56,9 @@ Ler como em **Ler uma issue**, acima.
 - **PR** no modelo da casa (`.github/pull_request_template.md`), com "Migration" e "Conferência". O formato da
   skill `/pr` (resumo, evidência, perigo do merge) entra dentro dessas seções, não no lugar delas.
 - **Testes**: local, só os focados (`.claude/rules/testes.md`). Onde uma skill mandar rodar a suíte completa
-  ao final, quem roda é a CI da PR: a bancada é uma só e compartilhada.
-- **Migration**: tickets com migration não rodam em paralelo. Um por vez, com timestamp posterior ao último;
-  só uma PR aberta pode conter migration.
+  ao final, quem roda é a CI da PR.
+- **Uma frente de código por vez**: onde uma skill mandar tocar tickets em paralelo, os de código vão um a um, cada
+  um com a PR do anterior já na `main`.
 - **Worktree**: cada agente que edita trabalha na própria worktree, nunca na pasta principal nem na de outro.
 
 ## Como o trabalho fecha
@@ -70,8 +71,14 @@ ADR-046, que troca a de 09/11/2026). As regras:
 
 1. **Antes de ligar, recalcular** (não ler do corpo da PR): `gh pr view <M> --json isDraft,mergeable,comments,reviews,headRefOid`
    sem draft, `MERGEABLE`, zero comentário e zero review do dono (havendo algum, vale o item 3), e `headRefOid` igual ao `git rev-parse HEAD`
-   da worktree; `gh pr checks <M>` rodando ou verde; a seção "Conferência" com veredito, inclusive a revisão do
-   Codex quando `.claude/rules/mudanca-de-risco.md` a exige. Faltou uma: dizer qual e não ligar.
+   da worktree; `gh pr checks <M>` rodando ou verde; a seção "Conferência" com veredito, inclusive a da
+   skill `revisao-de-risco`, sem achado em aberto e com o último commit lido igual ao `headRefOid`, quando
+   `.claude/rules/mudanca-de-risco.md` a exige. A sessão também
+   liga o merge de mudança de regra (ADR-048), menos o da PR que criou o ADR-048 e o de afrouxamento fora do texto de
+   regra, que são do dono. PR que muda esta seção, a skill ou `mudanca-de-risco.md` segue os três na versão
+   da `main`. PR com migration: depois de
+   `git fetch`, o timestamp dela é maior que o último da `origin/main`, e de novo se outra migration entrar com o merge ligado
+   (deixou de ser maior: desarmar, renomear e conferir de novo). Faltou uma: dizer qual e não ligar.
 2. **Ligar amarrado ao commit**: `gh pr merge <M> --match-head-commit <os 40 caracteres do head, por extenso> --auto --squash`.
    Nunca variável de shell no lugar do SHA: ela não sobrevive entre chamadas, e a flag vazia liga o merge sem
    amarrar a commit nenhum, sem erro. Registrar no corpo da PR ou na issue a hora e o commit. O

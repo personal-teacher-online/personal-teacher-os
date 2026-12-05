@@ -7,10 +7,10 @@ negócio vivem no Postgres.
 
 ## Comece por aqui
 
-- `CLAUDE.md` — leis do projeto, stack, disciplina de trabalho, **estado atual** e comandos.
+- `CLAUDE.md` — o produto, stack, disciplina de trabalho e comandos; o andamento está na issue fixada #224.
 - `docs/ops/runbook-vps.md` — produção: VPS, deploys, religamento de integrações.
 - `docs/goals/` — goal de cada fase/onda · `docs/decisions/` — ADRs · `docs/PLANO-INTEGRADO.md` — gates de go-live.
-- `AGENTS.md` — regras da casa para agentes · `Design.md` — design system.
+- `AGENTS.md` — Leis do projeto e regras da casa para agentes · `Design.md` — design system.
 
 ## Bancada local
 
@@ -20,7 +20,7 @@ Pré-requisitos: Node 22+, Docker Desktop e um `.env.local` (chaves listadas em
 ```bash
 npm ci && npx playwright install chromium
 npx supabase start
-npx supabase db reset      # espere ~60 s antes de testar
+npx supabase db reset      # espere ~60 s antes de testar; leia antes .claude/rules/bancada.md
 npm run prompts:publish    # o reset apaga os prompts publicados
 npm test                   # uma rodada por reset
 npm run dev

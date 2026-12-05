@@ -14,8 +14,7 @@ defeito que as outras duas não veem.
 ## 1. Teste
 
 ```bash
-npm test                      # suíte inteira
-npx vitest run tests/slides-v2-layout.test.ts
+node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/slides-v2-layout.test.ts
 ```
 
 Os invariantes que travam o visual (`tests/slides-v2-layout.test.ts`):
@@ -77,7 +76,7 @@ todo item é invisível para máquina:
 
 ## 3. Adversário
 
-- Roda em **`codex exec`**, com o artefato + schema + checklist — **nunca o repo inteiro**
+- Roda num **agente novo** (ADR-048), com o artefato + schema + checklist — **nunca o repo inteiro**
   (é o que segura o custo, ~6k tokens por aula).
 - Modelo de manifesto: `qa/rodada-adversarial-LEIA-PRIMEIRO.md`. O que copiar dele:
   - **regra anti-ancoragem** — as análises de quem implementou são parte do RÉU, não do

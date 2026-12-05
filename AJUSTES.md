@@ -7,7 +7,7 @@
 > uma vez numa branch, abro o PR (o CI roda tsc, lint e a suíte; o
 > `/code-review` passa por cima) e te devolvo o checklist de validação para o
 > merge. (Até 10/10/2026 a nota dizia "suíte 2×": rodadas seguidas no mesmo
-> reset dão falha falsa — ver Comandos no CLAUDE.md.)
+> reset dão falha falsa — ver `.claude/rules/bancada.md`.)
 >
 > Itens fechados migram para `docs/qa/ajustes-arquivo-AAAA-MM-DD.md` (último
 > arquivamento: 05/08/2026 — itens 1 a 4).

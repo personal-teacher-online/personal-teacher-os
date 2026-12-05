@@ -1,6 +1,6 @@
 # ADR-015 — Agendador do despacho do outbox: Scheduled Task do Coolify (desvio da Lei 5)
 
-**Data:** 12/07/2026 · **Decisor:** O mantenedor (decisão P3 do gate do goal da Fase 3)
+**Data:** 12/07/2026 · **Decisor:** O mantenedor (decisão P3 do gate do goal da Fase 3); desde o ADR-048 (04/12/2026) a Lei 5 é decisão de Stack e o worker `pgmq` deixa de ser o alvo: vale o que este ADR descreve como rodando
 
 **Contexto.** A Lei 5 pina o mecanismo de jobs em background: pg_cron + pgmq + pg_net
 + worker Node. O DECIDIR do e-mail 5 segue a Lei (pg_cron roda

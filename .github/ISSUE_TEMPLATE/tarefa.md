@@ -10,7 +10,7 @@ labels: []
 
 ## Regra de negócio
 
-<!-- A regra em português, com a fonte: Lei do CLAUDE.md, ADR (docs/decisions/NNN), goal da onda (docs/goals/...), decisão do dono e data (DD/MM/AAAA). Regra sem fonte não entra: vira pergunta com o label `decisao`. -->
+<!-- A regra em português, com a fonte: Lei do AGENTS.md, ADR (docs/decisions/NNN), goal da onda (docs/goals/...), decisão do dono e data (DD/MM/AAAA). Regra sem fonte não entra: vira pergunta com o label `decisao`. -->
 
 ## Critérios de aceite
 
@@ -23,7 +23,7 @@ labels: []
 
 ## Risco
 
-<!-- Uma linha: dinheiro / ledger / fuso / rls / migration / envio / nenhum, e por quê. Pôr também o label risco:<tema>. Com risco, o diff passa pela revisão do Codex antes do merge (.claude/rules/mudanca-de-risco.md); migration é caminho protegido e só uma PR aberta por vez. -->
+<!-- Uma linha: dinheiro / ledger / fuso / rls / migration / envio / nenhum, e por quê. Pôr também o label risco:<tema>. Com risco, o diff passa pela skill revisao-de-risco antes do merge (.claude/rules/mudanca-de-risco.md). -->
 
 ## Arquivos prováveis
 

@@ -1,6 +1,6 @@
 # ADR-045 — O aviso do cancelamento pela admin sai depois da resposta da tela, sem esperar a rodada (desvio da Lei 5)
 
-**Data:** 17/11/2026 · **Status:** aceita com o merge da PR #197 (registro pedido pelo dono em 17/11/2026; este texto só chega à `main` pelo merge que ele autoriza)
+**Data:** 17/11/2026 · **Status:** aceita com o merge da PR #197 (registro pedido pelo dono em 17/11/2026; este texto só chega à `main` pelo merge que ele autoriza); onde fala da Lei 5 e do worker `pgmq` como destino, vale o ADR-048 (04/12/2026); a fronteira "cada caso novo é pergunta ao dono e ADR próprio" continua
 
 ## Contexto
 

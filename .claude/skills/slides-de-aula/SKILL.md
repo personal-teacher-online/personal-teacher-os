@@ -88,7 +88,7 @@ revisão por módulo):
   ou no pé some no slide. ⚠️ **A conferência automática NÃO pega isso** — a régua `faixa`
   não disparou uma vez em 194 conferências. Quem segura é o prompt (`CARD_DE_VOCABULARIO`) e
   o olho.
-- **Texto dentro da foto:** segue `docs/decisions/025-texto-de-ia-em-foto-de-aula.md` —
+- **Texto dentro da foto:** segue `docs/decisions/026-texto-de-ia-em-foto-de-aula.md` —
   palavra curta **ditada** no prompt quando o texto É o conteúdo da aula, sim; texto que o
   modelo **inventa** (país, marca, brasão, frase longa), nunca. Grafia é conferida a olho.
 
@@ -98,7 +98,7 @@ Direção de arte, prompts e economia da rodada: `references/fotos.md`.
 
 Nenhuma das três substitui as outras.
 
-**Teste** — `npm test`. Os invariantes de layout vivem em `tests/slides-v2-layout.test.ts`:
+**Teste** — o focado (`references/qa-visual.md`); a suíte inteira roda na CI. Os invariantes de layout vivem em `tests/slides-v2-layout.test.ts`:
 **0** (nenhuma caixa desenhada intersecta outra, modelando ordem de desenho), **0-bis**
 (nenhum texto excede o shape que o contém), **0-ter** (a marca/fio nunca risca a caixa do
 título), e o **agrupamento 2,5×** (o vão entre passos maior que o vão dentro do passo).
@@ -109,7 +109,7 @@ deck. Ferramentas prontas em `qa/varredura/` (`manifest.py`, `sheet.py`, `fio.py
 de varrer, é o catálogo de defeitos a procurar. Facecam: `node scripts/images/facecam-qa.ts
 <aula>.json`, **uma aula por vez**.
 
-**Adversário** — GPT-5.6 Sol via `codex exec`, alimentado só com o artefato + schema +
+**Adversário** — agente novo, sem o contexto de quem escreveu (ADR-048), alimentado só com o artefato + schema +
 checklist, nunca o repo inteiro. Manifesto anti-ancoragem: `qa/rodada-adversarial-LEIA-PRIMEIRO.md`.
 
 > **Regra de ouro:** toda garantia visual dada sem ter convertido para PNG e olhado é uma
@@ -121,11 +121,8 @@ Receitas completas (comandos, dpi, montagem de folha de contato): `references/qa
 
 Cada uma custou horas. Detalhe e sintoma em `references/armadilhas.md`.
 
-- **`codex exec` em background trava** em `Reading additional input from stdin` — sempre
-  `< /dev/null`. Prova de vida é **arquivo novo crescendo em `~/.codex/sessions/`**, nunca
-  "o processo existe".
 - **NUNCA ler parecer com `tail`.** Os achados críticos ficam no **TOPO**. Um truncamento já
-  produziu um falso "zero críticos" — eram 9. Parecer íntegro se recupera do rollout `.jsonl`.
+  produziu um falso "zero críticos" — eram 9.
 - **`pptxgenjs sizing:cover` é no-op sob Node.** Sem o `coverImage` do repo, toda foto sai
   **esticada**.
 - **Medir título por contagem de caracteres é cego à CAIXA ALTA.** Use a tabela de glifos

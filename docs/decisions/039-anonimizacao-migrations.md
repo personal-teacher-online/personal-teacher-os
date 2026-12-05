@@ -41,7 +41,7 @@ público e o scanner de dado real (passo 1c) não fica verde.
 - O conteúdo (e o checksum) dessas migrations passa a diferir do que produção
   aplicou. Nenhuma ferramenta acusa: o histórico de migrations do Supabase é por
   versão, não por conteúdo, e por isso produção também não reaplica nada. É aceito e
-  está anotado no `CLAUDE.md`, "Armadilhas da bancada"; a tabela abaixo é o registro.
+  está anotado em `.claude/rules/bancada.md`; a tabela abaixo é o registro.
 - O que é marca fica: "Teacher Vicky" e, onde é a persona pública da marca, "Vicky" sozinho (exceções nominais do scanner; decisão do dono de 28/10/2026, issue #50).
 - Nova exceção à Lei 7 exige novo ADR; este não autoriza mudança de lógica.
 

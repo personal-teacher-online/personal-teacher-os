@@ -4,24 +4,26 @@
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
-<!-- BEGIN:regras-da-casa (para agentes revisores/executores — sincronizado do CLAUDE.md em 26/07/2026) -->
-# Personal Teacher OS — contexto mínimo para agentes
+<!-- BEGIN:regras-da-casa -->
+# Personal Teacher OS: Leis e regras da casa
 
-Sistema de gestão de escola de inglês 1:1 (Next.js App Router + Supabase
-self-hosted). Fonte completa: `CLAUDE.md` (leis, estado) e `docs/`.
+Sistema de gestão de escola de inglês 1:1 (Next.js App Router + Supabase self-hosted). O produto, a stack e os
+comandos estão no `CLAUDE.md`, que importa este arquivo; as decisões, em `docs/decisions/`.
 
-## Invariantes que NENHUM diff pode violar (Leis)
-1. Fuso: recorrência = hora local + zona IANA; instância em timestamptz UTC
-   calculada por dia; NUNCA offset fixo nem `timestamp without time zone`.
-2. Ledgers de crédito: append-only, dupla entrada; saldo SEMPRE derivado;
-   nunca UPDATE/DELETE em ledger, nunca coluna de saldo materializada.
-3. Regra de negócio vive no Postgres (constraint/função/trigger); mutação
-   crítica só via RPC; o app nunca reimplementa regra em TS.
-4. RLS negar-por-padrão em toda tabela; papel lido de `app_metadata` (NUNCA
-   `user_metadata`); `service_role` jamais em cliente/NEXT_PUBLIC.
-5. Migrations imutáveis após aplicadas em ambiente compartilhado.
-6. Dinheiro em centavos (`_cents`, int). 7. Webhooks idempotentes
-   (UNIQUE event_id). 8. Mutação crítica registra em `audit_log`.
+## Leis (invioláveis)
+
+Se a tarefa parecer exigir violar uma Lei: **pare e pergunte**. Nunca em silêncio, nem "só desta vez". Cada Lei diz
+quem a trava; "PR 2" e "PR 3" são as próximas etapas do ADR-048. Os números são os originais (o código os cita): 5,
+10 e 11 viraram decisões de Stack, no `CLAUDE.md`.
+
+- **Lei 1. Fuso.** Recorrência é hora local + zona IANA (`weekday + local_time + iana_tz`); instância é `timestamptz` em UTC, com o offset calculado para aquele dia (`(date + local_time) AT TIME ZONE iana_tz`; no TS, Luxon) e `local_time_snapshot`. Proibido: offset fixo, `rrule.js` atravessando DST, `timestamp without time zone` para instante, conta manual de horas entre fusos, servidor, container ou CI sem `TZ=UTC`. *Trava:* triggers `*_valid_tz`, lint `ptos/no-client-timezone` (só código de navegador), `TZ=UTC` na CI; servidor e container, sem trava automática ainda (PR 3).
+- **Lei 2. Ledgers de crédito (reposição e mentoria).** Append-only, dupla entrada (`delta` ±N, nunca 0); saldo sempre derivado por função, que ignora crédito expirado, e conferido no banco **sob trava nomeada do contrato** (`pg_advisory_xact_lock`, ADR-009): estar "dentro da transação" não basta. Crédito de mentoria se acumula por cálculo a partir de `course_start_date`, nunca por job; o ledger dela só registra gasto, estorno e ajuste manual. Proibido: `UPDATE`/`DELETE`, coluna de saldo, saldo conferido no app. *Trava:* triggers `*_append_only`, `CHECK (delta <> 0)` e as funções de gasto; lançamento direto de reposição pela admin, sem trava automática ainda (PR 3).
+- **Lei 3. Regra de negócio vive no Postgres** (constraint, função, trigger): saldo nunca negativo, aviso mínimo do contrato para remarcar aula e de 24 h para a aluna cancelar reserva de mentoria; cancelar aula exige aviso antes do início e não gera crédito quando parte do aluno (ADR-018); conflito de agenda por índice único parcial e constraint de exclusão, alçada mensal, capacidade da mentoria por `CHECK` + lock na reserva. Mutação crítica (remarcar, gastar crédito, reservar mentoria, gerar extrato) só por RPC; o app antecipa o erro na tela, nunca reimplementa a regra em TS. *Trava:* as próprias constraints e funções, com teste no banco; regra repetida em TS, só a revisão.
+- **Lei 4. RLS em toda tabela, negar por padrão.** Papel lido de `auth.jwt() -> 'app_metadata' ->> 'role'`, nunca de `user_metadata`; `service_role` só no servidor, jamais em código de navegador ou `NEXT_PUBLIC_*`. *Trava:* `tests/rls.test.ts`, `tests/acl-higiene.test.ts` e `server-only` no cliente da chave; tabela nova sem RLS, trava só parcial até a PR 2.
+- **Lei 6. Webhook idempotente** (Asaas, Autentique, Hotmart, Meta e Resend; a rota da Evolution, até a retirada): payload cru em `jsonb` na `webhook_inbox` (recibo da Meta reduzido, ADR-038), uma linha por evento, resposta 200 rápida. *Trava:* `UNIQUE (source, event_id)`; a rapidez, sem trava automática.
+- **Lei 7. Migration aplicada em ambiente compartilhado não se edita**: mudança é migration nova, com timestamp posterior ao último, e função nova revoga `EXECUTE` nominalmente (`tests/acl-higiene.test.ts`). *Trava da edição:* sem trava automática ainda (PR 2).
+- **Lei 8. Mutação crítica registra em `audit_log`** (ator, ação, entidade, diff, instante). *Trava:* trigger `audit_row_change` nas tabelas críticas; tabela nova, sem trava automática.
+- **Lei 9. Dinheiro em centavos**: `int`, sufixo `_cents`, nunca float. *Trava:* o tipo das colunas; a conversão nos formulários é feita à mão em cada um, sem trava automática.
 
 ## Régua de legibilidade (do dono, 26/07 — "informação importante estava apagada")
 

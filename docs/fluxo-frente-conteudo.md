@@ -11,8 +11,9 @@
 > "Common workflows" com Claude Code) com: modelos por papel (§3), exceção adversarial
 > nomeada (§4), fluxo por milestone (§5) e checklist de sessão (§6). **Nesta frente, este
 > fluxo SUBSTITUI o fluxo multiagente da casa** (`~/dev/FLUXO-MULTIAGENTE.md`): sem Sol
-> como implementador, sem subagentes, sem rodadas adversariais como rito. O que NÃO muda:
-> as Leis do projeto (CLAUDE.md) — regra de negócio no banco, migrations imutáveis, RLS,
+> como implementador, sem subagentes (salvo o adversário da §4 e a skill `revisao-de-risco`, quando
+> `.claude/rules/mudanca-de-risco.md` a exige), sem rodadas adversariais como rito. O que NÃO muda:
+> as Leis do projeto (AGENTS.md) — regra de negócio no banco, migrations imutáveis, RLS,
 > auditoria — e o portão humano fechando cada etapa.
 > Plano vivo do ciclo: `docs/goals/conteudo-ciclo1.md` (v3 aprovada em 30/07).
 
@@ -43,7 +44,7 @@ corrida real). É referência de workflow, não receita literal.
 4. **Portão humano fecha cada milestone.** Gate editorial = Vicky.
 5. **Commit fecha o milestone, com o goal atualizado.**
 6. **Criatividade sem violar Lei:** mudança no motor do site é permitida com ANÁLISE
-   prévia apresentada ao dono (nunca mudança silenciosa); conflito com Lei do CLAUDE.md
+   prévia apresentada ao dono (nunca mudança silenciosa); conflito com Lei do AGENTS.md
    → parar e perguntar.
 7. **(nova) Guards antes de migration:** os testes de invariantes (`pauta-fabrica.test.ts`
    partes 1 e 2) são escritos, commitados e vistos FALHAR antes de aplicar a migration
@@ -64,7 +65,7 @@ teste ou loop → modelo de volume.
 | Motorista padrão | **Opus 5** | implementação do dia a dia: `generate.ts`, worker, actions, rotas, testes, parser; última crítica visual antes de mostrar ao dono |
 | Loops de volume | **Sonnet 5** | voltas do loop de screenshot (M3/M4), seed e bancada |
 | Barato (runtime, condicional) | **Haiku 4.5** | passo de formatação do braço (b) da calibração — só se (b) vencer |
-| Adversário externo | **Sol 5.6 (Codex)** | sessões avulsas de ataque (§4). Outra família = outros pontos cegos |
+| Adversário | **agente novo, sem o contexto da sessão** (ADR-048) | sessões avulsas de ataque (§4) |
 | Runtime de produção | **`claude-sonnet-5`** | pinado no plano (`content-reel-script`, `content-idea-batch`) — não mexer |
 
 Decisões e regras práticas:
@@ -85,8 +86,8 @@ Decisões e regras práticas:
 ## 4. Exceção nomeada — adversário pontual (não é rito; novo na v2)
 
 A v1 aboliu rodadas adversariais **como rito**; não aboliu a ferramenta. Onde **não há
-feedback mecânico E o erro é irreversível**, roda-se UMA sessão avulsa de ataque no
-Sol 5.6:
+feedback mecânico E o erro é irreversível**, roda-se UMA sessão avulsa de ataque com
+um agente novo:
 
 | Artefato | Quando | Por quê |
 |---|---|---|
@@ -95,9 +96,10 @@ Sol 5.6:
 | Diff final de `generate.ts` + rota do token | M2 (opcional) | superfície de segurança |
 
 Formato: colar artefato + invariantes + "ataque isto". Achados voltam para a sessão
-Claude corrigir; o dono arbitra divergências. Sem orquestração, sem subagente, sem
+Claude corrigir; o dono arbitra divergências. Sem orquestração, sem outro subagente (a
+`revisao-de-risco` continua valendo), sem
 cadeia automática. Papel invertido em relação ao fluxo antigo: Claude implementa
-(domina contexto, Leis e harness da casa), Sol ataca — cada um onde sua independência
+(domina contexto, Leis e harness da casa), o agente novo ataca — cada um onde sua independência
 vale mais.
 
 ## 5. Fluxo por milestone
@@ -119,7 +121,7 @@ terceiros). Opus, nesta ordem: `tests/conteudo-gerador.test.ts` PRIMEIRO
 `generate.ts` (validação estrita) → action + rota + Scheduled Task → prompt
 `content-reel-script`. Calibração: protocolo fechado do plano (n=10, pareado, cego,
 rubrica 1–5, Vicky julga — regra 8); Haiku 4.5 candidato ao passo de formatação do
-braço (b). Sol opcional no diff final. Gate: testes verdes · 401 sem token · braço
+braço (b). Agente novo opcional no diff final. Gate: testes verdes · 401 sem token · braço
 vencedor com maioria ≥4.
 
 **M3 — UI do reel** · workflows 2+3 · Opus constrói, Sonnet 5 itera
@@ -132,9 +134,9 @@ Gate: loop aprovado (desktop+celular) contra AGENTS.md/Design.md.
 autora a migration; Fable revisa o texto ANTES do apply (barato; artefato irreversível).
 Tela via loop (Sonnet 5). Gate: CRUD + screenshot + testes verdes.
 
-**M5 — Research + worker** · workflow 2 integral · Fable autora, Sol ataca, Opus implementa
+**M5 — Research + worker** · workflow 2 integral · Fable autora, agente novo ataca, Opus implementa
 Parte 2 dos guards ANTES da migration. Fable autora a migration (supersessão,
-`unique(source_key, run)`, nota transacional obrigatória). Sol ataca migration +
+`unique(source_key, run)`, nota transacional obrigatória). Agente novo ataca migration +
 ADR-031 antes do apply (§4). Opus: worker + `src/lib/research/*` (largada
 Reddit+YouTube, filtro por código pré-LLM). Gate: corrida real · `--force` cria run 2 e
 supera o 1 · aceite ToS/retenção por escrito.
