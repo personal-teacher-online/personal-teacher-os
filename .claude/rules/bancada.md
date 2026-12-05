@@ -49,3 +49,6 @@ outra sessão deixou montado não aparece aqui: se souber de uma usando a bancad
   só em produção: esse se sonda lá.
 - Migrations com nome anonimizado (ADR-039) diferem, por decisão, do que produção aplicou, e nenhuma ferramenta acusa.
   No `db reset` o backfill de uma delas não acha linha, e o fuso da professora vem do seed. Lista no ADR.
+
+**Fim de linha**: o `.gitattributes` fixa LF. Checkout antigo do Windows que ainda está em CRLF: com a árvore limpa,
+`git rm -r --cached -q . && git reset --hard`, ou clonar de novo.

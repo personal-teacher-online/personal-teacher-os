@@ -20,4 +20,10 @@
 *.zip -text
 
 # Entrou no repositório em CRLF; fica como está para não reescrever 780 linhas.
-.claude/skills/design-audit/** -text
+.claude/skills/design-audit/SKILL.md -text
+.claude/skills/design-audit/references/human-factors.md -text
+.claude/skills/design-audit/references/information-architecture.md -text
+.claude/skills/design-audit/references/ui-patterns.md -text
+.claude/skills/design-audit/references/ux-copy.md -text
+.claude/skills/design-audit/references/ux-heuristics.md -text
+.claude/skills/design-audit/references/visual-design.md -text

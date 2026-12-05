@@ -22,7 +22,7 @@ async function tabelasSemRls(sql: Sql): Promise<string[]> {
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = any(${schemasExpostos()})
-       -- view materializada (m) e tabela estrangeira (f) nao aceitam RLS: nos schemas da API nao podem existir
+       -- view materializada (m) e tabela estrangeira (f) não aceitam RLS: nos schemas da API não podem existir
        and c.relkind in ('r', 'p', 'm', 'f')
        and not c.relrowsecurity
      order by 1`
@@ -40,7 +40,10 @@ describe('RLS em toda tabela', () => {
 
   it('nenhuma tabela exposta está sem RLS', async () => {
     expect(schemasExpostos()).toContain('public')
-    expect(await tabelasSemRls(sql), 'ligue com `alter table ... enable row level security` na migration').toEqual([])
+    expect(
+      await tabelasSemRls(sql),
+      'tabela: `alter table ... enable row level security` na migration; view materializada ou tabela estrangeira: fora do schema exposto',
+    ).toEqual([])
   })
 
   it('a conta acusa uma tabela sem RLS e se cala quando ela liga (tabela de mentira, em transação desfeita)', async () => {
@@ -52,6 +55,8 @@ describe('RLS em toda tabela', () => {
         expect(await tabelasSemRls(t)).toContain('public._rls_fixture_sem_trava')
         await t`alter table public._rls_fixture_sem_trava enable row level security`
         expect(await tabelasSemRls(t)).not.toContain('public._rls_fixture_sem_trava')
+        await t`create materialized view public._rls_fixture_vista as select 1 as id`
+        expect(await tabelasSemRls(t)).toContain('public._rls_fixture_vista')
         throw desfazer
       }),
     ).rejects.toBe(desfazer)

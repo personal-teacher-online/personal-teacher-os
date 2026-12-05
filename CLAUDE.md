@@ -86,7 +86,7 @@ node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/<arquivo>.te
 
 - **Andamento e fases**: issue fixada [#224](https://github.com/personal-teacher-online/personal-teacher-os/issues/224),
   que o início da sessão mostra sozinho (sem rede ou `gh`, abrir à mão). Ela informa, não cria regra. Quem a reescreve é a
-  sessão que levou a PR à `main`, logo depois do merge: o que entrou, o que vem a seguir, o que está travado. Este arquivo
+  sessão que levou à `main` a PR que fecha uma etapa ou muda a próxima, logo depois do merge, sem dado real. Este arquivo
   só muda quando muda uma regra.
 - **Issues, labels, merge e domínio**: `docs/agents/`, que vale sobre o texto das skills `mattpocock-skills`.
 - **Decisões**: `docs/decisions/` · **Telas**: `Design.md` · **Frente de conteúdo**: `docs/fluxo-frente-conteudo.md`.

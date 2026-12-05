@@ -72,6 +72,23 @@ describe('migration que já está na main não muda', () => {
     expect(r.stderr).toContain('atrasada')
   })
 
+  it('timestamp igual ao último barra', () => {
+    repo.escrever('supabase/migrations/20260101000000_mesmo.sql', 'select 1;\n')
+    expect(conferir('main').status).toBe(1)
+  })
+
+  it('arquivo fora do formato da CLI barra (ele seria ignorado, e um README trancaria a pasta)', () => {
+    repo.escrever('supabase/migrations/README.md', 'leia-me\n')
+    expect(conferir('main').status).toBe(1)
+  })
+
+  it('timestamp muito no futuro barra (trancaria as próximas)', () => {
+    repo.escrever('supabase/migrations/20990101000000_futuro.sql', 'select 1;\n')
+    const r = conferir('main')
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('7 dias')
+  })
+
   it('sem base, ou com base que não existe, barra em vez de passar', () => {
     repo.escrever('docs/a.md', 'b\n')
     expect(conferir().status).toBe(1)
@@ -80,7 +97,8 @@ describe('migration que já está na main não muda', () => {
 
   it('a CI chama a checagem dentro do job obrigatório, em PR e na fila de merge', () => {
     const ci = readFileSync(path.join(RAIZ, '.github', 'workflows', 'ci.yml'), 'utf8')
-    const obrigatorio = ci.slice(ci.indexOf('name: tsc + lint + suíte'), ci.indexOf('\n  vazamento:'))
+    const obrigatorio = ci.slice(ci.indexOf('\n  verificar:'), ci.indexOf('\n  vazamento:'))
+    expect(obrigatorio).toContain('name: tsc + lint + suíte')
     const passo = obrigatorio.split(/\n {6}- /).find((p) => p.includes('migrations-imutaveis.mjs'))
     expect(passo, 'o passo saiu do job obrigatório').toBeDefined()
     expect(passo).toContain("\n        if: github.event_name != 'push'\n")
@@ -90,6 +108,7 @@ describe('migration que já está na main não muda', () => {
     expect(passo).toContain('\n        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n')
     expect(passo).not.toContain('continue-on-error')
     const cabecalho = obrigatorio.slice(0, obrigatorio.indexOf('\n    steps:'))
-    expect(cabecalho).not.toMatch(/^ {4}(if|continue-on-error):/m)
+    // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
+    expect(cabecalho).not.toMatch(/^ {4}(if|continue-on-error|needs):/m)
   })
 })
