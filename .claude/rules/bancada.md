@@ -49,6 +49,3 @@ outra sessão deixou montado não aparece aqui: se souber de uma usando a bancad
   só em produção: esse se sonda lá.
 - Migrations com nome anonimizado (ADR-039) diferem, por decisão, do que produção aplicou, e nenhuma ferramenta acusa.
   No `db reset` o backfill de uma delas não acha linha, e o fuso da professora vem do seed. Lista no ADR.
-
-**Fim de linha**: checkout em LF (`git config core.autocrlf false` no Windows). CRLF quebra o `.githooks/pre-commit` no
-Mac e no Linux e suja o diff inteiro.

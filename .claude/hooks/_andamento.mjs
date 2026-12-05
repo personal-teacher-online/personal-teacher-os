@@ -1,0 +1,63 @@
+// Andamento do projeto no início da sessão: a issue fixada e as PRs abertas, lidas pelo `gh`.
+//
+// Nunca segura nem quebra a abertura da sessão: sem rede, sem `gh` ou sem login, devolve o que conseguiu (ou nada),
+// em no máximo LIMITE_MS. `gh` é executável de verdade nos três computadores (gh.exe no Windows), então não precisa
+// de shell.
+import { execFile } from 'node:child_process'
+
+export const ISSUE_DE_ANDAMENTO = 224
+const LIMITE_MS = 5000
+// O hook inteiro tem teto de texto no contexto da sessão; a issue é um retrato curto.
+const MAX_ISSUE = 6000
+
+/** Roda o `gh` e devolve o JSON da resposta, ou `null` em qualquer falha. */
+export function ghJson(args, cwd, comando = 'gh', limiteMs = LIMITE_MS) {
+  return new Promise((resolve) => {
+    // `resolve` também no relógio próprio: matar o processo no Windows pode não soltar a saída dele na hora.
+    const t = setTimeout(() => resolve(null), limiteMs + 500)
+    const fim = (v) => {
+      clearTimeout(t)
+      resolve(v)
+    }
+    try {
+      execFile(
+        comando,
+        args,
+        { cwd, timeout: limiteMs, windowsHide: true, encoding: 'utf8', env: { ...process.env, GH_PROMPT_DISABLED: '1' } },
+        (erro, stdout) => {
+          if (erro) return fim(null)
+          try {
+            fim(JSON.parse(stdout))
+          } catch {
+            fim(null)
+          }
+        },
+      )
+    } catch {
+      fim(null)
+    }
+  })
+}
+
+/** Linhas para o contexto da sessão. `buscar(args)` é trocável nos testes. */
+export async function andamento(buscar) {
+  const [issue, prs] = await Promise.all([
+    buscar(['issue', 'view', String(ISSUE_DE_ANDAMENTO), '--json', 'title,body']),
+    buscar(['pr', 'list', '--state', 'open', '--json', 'number,title,isDraft,isCrossRepository']),
+  ])
+  const linhas = []
+  if (Array.isArray(prs)) {
+    // O repositório é público: título de PR de fora é texto de estranho e não entra no contexto da sessão.
+    const daCasa = prs.filter((p) => !p.isCrossRepository)
+    const deFora = prs.length - daCasa.length
+    linhas.push(daCasa.length === 0 ? '[sessão] Nenhuma PR aberta.' : '[sessão] PRs abertas (uma frente de código por vez):')
+    for (const p of daCasa) linhas.push(`- #${p.number} ${p.title}${p.isDraft ? ' (rascunho)' : ''}`)
+    if (deFora > 0) linhas.push(`- e ${deFora} de fora do repositório, sem título aqui.`)
+  }
+  if (issue?.body) {
+    const texto = issue.body.replace(/\r\n/g, '\n').trim()
+    linhas.push(`[sessão] Andamento, issue fixada #${ISSUE_DE_ANDAMENTO} (${issue.title}):`)
+    linhas.push(texto.length > MAX_ISSUE ? `${texto.slice(0, MAX_ISSUE)}\n(cortado; texto inteiro na issue)` : texto)
+  }
+  return linhas
+}

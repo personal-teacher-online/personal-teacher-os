@@ -2,9 +2,9 @@
 //
 // Worktree nova nasce sem `node_modules` (é ignorado pelo git e o Claude Code
 // não o copia). Este hook instala as dependências quando faltam OU quando o
-// package-lock.json mudou depois da última instalação, e lembra a sessão da
-// regra da bancada compartilhada. O que ele imprime vai para o contexto da
-// sessão, então é curto.
+// package-lock.json mudou depois da última instalação, lembra a sessão da
+// regra da bancada compartilhada e mostra o andamento do projeto (issue fixada e
+// PRs abertas). O que ele imprime vai para o contexto da sessão, então é curto.
 //
 // Lê o `cwd` do JSON que o Claude Code manda no stdin (segue a worktree;
 // `CLAUDE_PROJECT_DIR` fica na raiz original quando a sessão entra numa
@@ -14,6 +14,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { andamento, ghJson } from './_andamento.mjs'
 import { lerEntrada } from './_entrada.mjs'
 
 const entrada = await lerEntrada()
@@ -95,11 +96,16 @@ if (existsSync(join(cwd, '.githooks', 'pre-commit'))) {
   }
 }
 
-// Lembrete que o CLAUDE.md também traz — aqui ele chega no primeiro turno.
 linhas.push(
-  '[sessão] A bancada local (Supabase em 54321/54322) é UMA só e compartilhada entre worktrees: ' +
-    'antes de `supabase db reset` ou da suíte completa, confirme com o dono que nenhuma outra sessão está usando. ' +
-    'A suíte oficial de cada PR é o CI do GitHub.',
+  '[sessão] A bancada local (Supabase em 54321/54322) é UMA só, compartilhada entre worktrees: antes de start, stop, ' +
+    '`supabase db reset`, e2e:bancada ou suíte, faça a conferência de `.claude/rules/bancada.md`. ' +
+    'A suíte oficial de cada PR é a CI do GitHub.',
 )
 
-console.log(linhas.join('\n'))
+// Só na sessão principal: o agente auxiliar recebe a tarefa pronta de quem o chamou.
+if (entrada.hook_event_name !== 'SubagentStart') {
+  linhas.push(...(await andamento((args) => ghJson(args, cwd))))
+}
+
+// Sai assim que o texto foi entregue: um `gh` travado não pode segurar o início da sessão.
+process.stdout.write(`${linhas.join('\n')}\n`, () => process.exit(0))

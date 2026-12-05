@@ -1,0 +1,22 @@
+# Fim de linha LF em toda máquina (Mac e Windows), sem depender da configuração do git de cada uma.
+# CRLF quebra o .githooks/pre-commit no Mac e no Linux e suja o diff inteiro.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.pptx binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.mp4 binary
+*.zip binary
+
+# Entrou no repositório em CRLF; fica como está para não reescrever 780 linhas.
+.claude/skills/design-audit/** -text

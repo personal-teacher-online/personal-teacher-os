@@ -1,0 +1,82 @@
+// Lei 7: a CI barra a PR que altera, renomeia ou apaga migration que já está na `main`.
+// Roda o script de verdade (o mesmo que a CI chama) em repositórios git temporários.
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { RAIZ, RepoTemporario } from './helpers/repo-temporario'
+
+const SCRIPT = path.join(RAIZ, '.github', 'scripts', 'migrations-imutaveis.mjs')
+const ANTIGA = 'supabase/migrations/20260101000000_antiga.sql'
+
+describe('migration que já está na main não muda', () => {
+  let repo: RepoTemporario
+
+  beforeEach(() => {
+    repo = new RepoTemporario()
+    repo.escrever(ANTIGA, 'create table a (id int);\n')
+    repo.escrever('docs/a.md', 'a\n')
+    repo.git('add', '.')
+    repo.git('commit', '-q', '-m', 'base')
+    repo.git('checkout', '-q', '-b', 'pr')
+  })
+  afterEach(() => repo.limpar())
+
+  const conferir = (...args: string[]) => {
+    repo.git('add', '-A')
+    repo.git('commit', '-q', '-m', 'mudanca')
+    return spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo.dir, encoding: 'utf8' })
+  }
+
+  it('migration nova passa, e mudança fora da pasta também', () => {
+    repo.escrever('supabase/migrations/20260102000000_nova.sql', 'create table b (id int);\n')
+    repo.escrever('docs/a.md', 'b\n')
+    const r = conferir('main')
+    expect(r.status, r.stderr).toBe(0)
+  })
+
+  it('migration nova que entrou na main depois não conta como apagada pela PR', () => {
+    repo.git('checkout', '-q', 'main')
+    repo.escrever('supabase/migrations/20260103000000_de_outra_pr.sql', 'select 1;\n')
+    repo.git('add', '.')
+    repo.git('commit', '-q', '-m', 'outra pr')
+    repo.git('checkout', '-q', 'pr')
+    repo.escrever('docs/a.md', 'b\n')
+    const r = conferir('main')
+    expect(r.status, r.stderr).toBe(0)
+  })
+
+  it('alterar uma migration antiga barra', () => {
+    repo.escrever(ANTIGA, 'create table a (id bigint);\n')
+    const r = conferir('main')
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain(ANTIGA)
+  })
+
+  it('renomear uma migration antiga barra', () => {
+    repo.git('mv', ANTIGA, 'supabase/migrations/20260102000000_outro_nome.sql')
+    const r = conferir('main')
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain(ANTIGA)
+  })
+
+  it('apagar uma migration antiga barra', () => {
+    repo.git('rm', '-q', ANTIGA)
+    expect(conferir('main').status).toBe(1)
+  })
+
+  it('sem base, ou com base que não existe, barra em vez de passar', () => {
+    repo.escrever('docs/a.md', 'b\n')
+    expect(conferir().status).toBe(1)
+    expect(conferir('nao-existe').status).toBe(1)
+  })
+
+  it('a CI chama a checagem dentro do job obrigatório, em PR e na fila de merge', () => {
+    const ci = readFileSync(path.join(RAIZ, '.github', 'workflows', 'ci.yml'), 'utf8')
+    const obrigatorio = ci.slice(ci.indexOf('name: tsc + lint + suíte'), ci.indexOf('\n  vazamento:'))
+    const passo = obrigatorio.split(/\n {6}- /).find((p) => p.includes('migrations-imutaveis.mjs'))
+    expect(passo, 'o passo saiu do job obrigatório').toBeDefined()
+    expect(passo).toContain("if: github.event_name != 'push'")
+    expect(passo).not.toContain('continue-on-error')
+  })
+})
