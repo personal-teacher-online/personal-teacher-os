@@ -140,12 +140,20 @@ describe('migration que já está na main não muda', () => {
       ci.replace('    env:\n      TZ: UTC', '    env: { TZ: UTC, GIT_LITERAL_PATHSPECS: "1" }'),
       ci.replace('        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n', '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n        continue-on-error: true\n'),
       ci.replace('    timeout-minutes: 45\n', '').replace('\n  vazamento:', '\n    timeout-minutes: 45\n    needs: [outro]\n\n  vazamento:'),
+      ci.replace('  pull_request:\n', '').replace('  merge_group:\n', ''),
+      ci.replace('    branches: [main]\n', ''),
+      ci.replace('permissions:\n  contents: read\n', 'permissions: write-all\n'),
+      ci.replace('\n  vazamento:', '\n  copia:\n    name: tsc + lint + suíte\n    runs-on: ubuntu-24.04\n    steps:\n      - run: true\n\n  vazamento:'),
+      ci.replace('# CI —', '# CI\u2028env:\n#'),
       ci.replace('      - name: Dependências\n        run: npm ci\n', '').replace(
         '      # Lei 7.',
         '      - name: Dependências\n        run: npm ci\n\n      # Lei 7.',
       ),
     ]
-    for (const caso of casos) expect(desviosDaChamada(caso)).not.toEqual([])
+    for (const caso of casos) {
+      expect(caso).not.toBe(ci) // o `replace` achou o trecho; senão o caso não testaria nada
+      expect(desviosDaChamada(caso)).not.toEqual([])
+    }
   })
 })
 
@@ -171,7 +179,21 @@ const COMECO_DO_JOB = [
   "          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}",
   '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"',
 ]
-const CHAVES_DO_TOPO = ['name', 'on', 'concurrency', 'permissions', 'jobs']
+/** O topo do workflow, até `jobs:`, sem comentários. Gatilho (`on`) mudado pode pular o passo e deixar o check verde. */
+const TOPO = [
+  'name: CI',
+  'on:',
+  '  pull_request:',
+  '  push:',
+  '    branches: [main]',
+  '  merge_group:',
+  'concurrency:',
+  "  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}",
+  '  cancel-in-progress: true',
+  'permissions:',
+  '  contents: read',
+  'jobs:',
+]
 const CHAVES_DO_JOB = ['name', 'runs-on', 'timeout-minutes', 'env', 'steps']
 
 /**
@@ -183,11 +205,16 @@ function desviosDaChamada(ci: string): string[] {
   const desvios: string[] = []
   const util = (l: string) => l.trim() !== '' && !l.trim().startsWith('#')
   const semComentario = (l: string) => l.replace(/\s+#.*$/, '')
-  // Topo: `env` ou `defaults` ali valeriam para todos os passos.
-  for (const l of ci.split('\n').filter((l) => /^\S/.test(l) && util(l))) {
-    const chave = /^['"]?([\w-]+)['"]?\s*:/.exec(l)?.[1]
-    if (!chave || !CHAVES_DO_TOPO.includes(chave)) desvios.push(`topo: ${l}`)
-  }
+  // Quebra de linha que o YAML enxerga e o `split('\n')` não (e tab, CR, BOM): recusar em vez de interpretar.
+  if (/[\r\t\u0085\u2028\u2029\uFEFF]/.test(ci)) desvios.push('caractere de controle ou quebra invisível no arquivo')
+  // Topo letra a letra: gatilhos, `concurrency`, `permissions`; e `env` ou `defaults` ali valeriam para todos os passos.
+  const linhas = ci.split('\n').filter(util).map(semComentario)
+  const fimDoTopo = linhas.indexOf('jobs:')
+  if (fimDoTopo < 0 || linhas.slice(0, fimDoTopo + 1).join('\n') !== TOPO.join('\n')) desvios.push('o topo não é exatamente o esperado')
+  for (const l of linhas.slice(fimDoTopo + 1).filter((l) => /^\S/.test(l))) desvios.push(`topo depois de jobs: ${l}`)
+  // O job obrigatório aparece uma vez só (cópia com o mesmo nome deixaria dois checks com esse nome).
+  if (ci.split('\n  verificar:').length !== 2) desvios.push('job verificar ausente ou repetido')
+  if (ci.split('name: tsc + lint + suíte').length !== 2) desvios.push('nome do check obrigatório ausente ou repetido')
   const inicio = ci.indexOf('\n  verificar:')
   if (inicio < 0) return [...desvios, 'job verificar sumiu']
   const resto = ci.slice(inicio + 1)
