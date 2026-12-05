@@ -10,7 +10,7 @@ e com ou sem label `risco:*`:
   `tests/` que não é `*.test.ts`, e teste removido, pulado ou tirado do padrão `tests/**/*.test.ts`. Outro arquivo que
   passe a decidir a CI entra nesta lista.
 - **Texto de regra**: Leis, `CLAUDE.md`, `AGENTS.md`, `.claude/rules/`, `docs/agents/`, a própria skill e ADR que muda
-  uma decisão de Stack.
+  Lei, Stack, trava ou forma de trabalhar.
 
 Fica fora a mudança só de texto em documento que não é regra (`Design.md`, runbook). Sem a prova da revisão na
 "Conferência", ou com achado em aberto, a sessão não liga o merge.

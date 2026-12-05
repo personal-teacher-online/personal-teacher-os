@@ -8,14 +8,15 @@ paths:
 # Bancada local: armadilhas medidas
 
 A bancada (Supabase em 54321/54322) é uma só para todas as worktrees: `db reset` apaga o que outra sessão estiver
-usando nela, e duas suítes ao mesmo tempo se derrubam. Antes de `db reset` ou da suíte, veja se há vitest, worker ou
-servidor do projeto rodando:
+usando nela, e duas suítes ao mesmo tempo se derrubam. `supabase stop` derruba o banco
+de todas. Antes de `supabase start`, `stop` ou `db reset`, de `npm run e2e:bancada` (que reseta por dentro) e da suíte,
+veja se há processo deste projeto rodando:
 
-- Mac: `pgrep -fl 'vitest|worker/|standalone|next'`
+- Mac: `pgrep -fl 'supabase|vitest|worker/|scripts/|standalone|next'`
 - Windows: `Get-CimInstance Win32_Process -Filter "name='node.exe'" | Select-Object CommandLine`
 
-Havendo, não rode: fique no teste focado e deixe a suíte para a CI. O aviso do início da sessão que manda confirmar com o
-dono é anterior ao ADR-048; vale esta conferência.
+Havendo, não rode: fique no teste focado e deixe a suíte para a CI. Dado que
+outra sessão deixou montado não aparece aqui: se souber de uma usando a bancada, trate como ocupada.
 
 **Reset e suíte**
 - Depois de `npx supabase db reset`, espere uns 60 s: os containers ainda reiniciam e a suíte chove falha falsa.

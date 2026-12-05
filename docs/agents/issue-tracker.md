@@ -11,7 +11,7 @@ real. As formas aceitas estão em `.claude/rules/dados-de-teste.md`. Texto em po
 
 Toda issue que mexe numa Lei do `AGENTS.md` leva o label `risco:*` correspondente: `risco:dinheiro`,
 `risco:ledger`, `risco:fuso`, `risco:rls`, `risco:migration`, `risco:envio`. Uma frente de código por vez:
-uma PR aberta que mude algo além de documentação (migration, CI e prompt contam); pesquisa e documentação podem correr
+uma PR aberta que mude algo além de documentação (migration, CI, prompt e texto de regra contam); pesquisa e documentação podem correr
 ao lado.
 
 Comentário em PR é do dono: agente registra no corpo da PR ou na issue.

@@ -7,8 +7,8 @@
 O `CLAUDE.md` tinha 199 linhas longas, carregadas em toda sessão, com andamento já vencido, armadilhas de banco e
 decisões de stack que contradiziam os ADRs. O `AGENTS.md` guardava uma cópia antiga das Leis. A documentação do Claude
 Code pede arquivo curto, porque o longo custa contexto e é menos obedecido. Três regras existiam só por causa de
-trabalho em paralelo que quase não acontece mais (bancada única, uma migration por vez, desarmar o merge a cada push), e
-as duas primeiras não tinham trava automática. O Codex não volta.
+trabalho em paralelo que quase não acontece mais (espera por "bancada livre", uma migration por vez, desarmar o merge a cada push), e
+nenhuma delas tinha trava automática. O Codex não volta.
 
 ## Decisão
 
@@ -34,17 +34,20 @@ as duas primeiras não tinham trava automática. O Codex não volta.
 - **Mudar uma regra não espera mais o clique do dono no GitHub.** O clique não funcionava como conferência (ADR-041).
   No lugar: o plano aprovado por ele antes, a revisão por agente novo, que trata regra afrouxada como Crítico, e a linha
   em linguagem de negócio na PR. Afrouxamento que ele não decidiu em chat não fecha o achado, e a sessão não liga o merge.
-- **As antigas Leis 5, 10 e 11 saem da lista das invioláveis.** Mudá-las pede ADR novo, que passa pela revisão de risco.
+- **As antigas Leis 5, 10 e 11 saem da lista das invioláveis.** Mudá-las pede decisão do dono e ADR
+  novo, que passa pela revisão de risco.
 - **Documento que não é regra (`Design.md`, runbook) muda sem revisão de risco.** O runbook mora no
   repositório privado, fora também do portão de deploy: erro nele só aparece quando o dono ou a sessão o segue.
+- **A revisão por outro fornecedor acaba de vez**, não só "enquanto não houver Codex". Fica a independência de contexto.
 - **Depois de uma correção, o revisor relê só o que mudou**, não a PR inteira. Commit revisado fora do histórico refaz a
   revisão completa.
 - **A sessão usa a bancada local sem esperar o dono dizer "bancada livre".** No lugar: uma frente de código por vez, a
-  conferência de que nada está rodando nela (`.claude/rules/bancada.md`) e a suíte oficial, que roda na CI.
+  conferência de que nada está rodando nela (`.claude/rules/bancada.md`) e a suíte oficial, que roda na CI. Ela não vê
+  dado que outra sessão deixou montado.
 
 ## Consequência
 
-- A revisão é o único portão do texto de regra, e é feita pelo mesmo modelo de quem escreve. Nada no GitHub a obriga: a
+- Depois do plano aprovado, a revisão é o único portão do texto de regra (o `dono-liberou` segue nos arquivos dele), e é feita pelo mesmo modelo de quem escreve. Nada no GitHub a obriga: a
   trava é escrita, como já era.
 - O label `dono-liberou`, o check "scanner protegido", a lista de comandos negados e os hooks não mudam.
 - O `AGENTS.md` passa a mostrar o que ainda não tem trava automática. A PR 2 (checks na CI) e a PR 3 (correções de

@@ -25,7 +25,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 - **Tema central**: auditabilidade. Os alunos vivem em fusos com DST diferente (Brasil, EUA, Portugal); erro de fuso,
   de saldo ou de vaga é erro de dinheiro e de confiança.
 
-## Stack (fixa; o ADR é a verdade, mudar pede ADR novo)
+## Stack (fixa; mudar pede decisão do dono e ADR novo)
 
 - **App**: Next.js App Router, TypeScript `strict`, Tailwind v4 + shadcn/ui, Luxon, Vitest; rotas por papel.
 - **Banco e servidor**: Supabase self-hosted em VPS via Coolify, Cloudflare na frente. Portal com p75 acima de 2,5 s
@@ -34,10 +34,11 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
   lembrete de aula e o crédito vencendo levam link que entra logado, e só para aluno (ADR-019).
 - **Tarefas em segundo plano** (antiga Lei 5): `pg_cron` decide no banco, tarefa agendada do Coolify chama
   `/api/jobs/*` (ADR-015), e o aviso de aula cancelada pela admin sai logo depois da
-  resposta (ADR-045; outro caso pede ADR). **Proibido** Redis, BullMQ,
+  resposta (ADR-045; outro caso é pergunta ao dono e ADR próprio). `worker/` roda por comando ou tarefa agendada. **Proibido** Redis, BullMQ,
   Trigger.dev, Inngest, Kafka ou similar.
 - **Arquivos** (antiga Lei 10): Google Drive, sem Supabase Storage (ADR-021, ADR-023). Vídeo do curso: Hotmart.
-- **Imagem de marca** (antiga Lei 11): fundo só pelo Higgsfield; texto e logo **nunca** por IA, sempre compostos por
+- **Imagem de marca** (antiga Lei 11): fundo por IA só pelo Higgsfield (decisão do dono, 04/12/2026; o código dos posts
+  ainda aceita outros provedores, não o troque sem pedido); texto e logo **nunca** por IA, sempre compostos por
   código. **Foto de aula**: Gemini (ADR-023), com a exceção da palavra curta ditada no prompt,
   quando ela é o conteúdo da aula, conferida letra a letra; nunca marca, país, brasão ou texto inventado (ADR-026).
 - **WhatsApp**: API oficial da Meta (ADR-038). **E-mail**: Resend.
@@ -51,12 +52,13 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 ## Como se trabalha
 
 1. **O dono aprova o plano antes do primeiro arquivo** (o que muda e o critério de pronto). Dinheiro, ledger, RLS,
-   fuso, migration, pacote novo, `.env*` e o que o pedido não cobre em trava ou regra: pare e mostre antes.
-2. **Dúvida, contradição ou conflito com Lei: pare e pergunte.** Não invente requisito, não degrade em silêncio, não
+   fuso, migration, pacote novo, `.env*` e o que o pedido não cobre em trava, regra,
+   `Design.md` ou runbook: pare e mostre antes.
+2. **Dúvida, contradição ou conflito com Lei ou com a Stack: pare e pergunte.** Não invente requisito, não degrade em silêncio, não
    afrouxe teste: se o teste achou um bug, o bug é o problema.
 3. **Mudança de comportamento sai com teste** que falha sem ela. Desvio de blueprint ou de decisão sai com ADR.
-4. **Uma frente de código por vez**: uma PR aberta que mude algo além de documentação (migration, CI e prompt
-   contam). Pesquisa e documentação podem correr ao lado.
+4. **Uma frente de código por vez**: uma PR aberta que mude algo além de documentação (migration, CI, prompt e texto
+   de regra contam). Confira com `gh pr list` antes de começar; exceção é do dono. Pesquisa e documentação podem correr ao lado.
 5. **`main` só por PR com CI verde e fila de merge**; `--no-verify`, `--force` e push direto não existem. A sessão liga
    o merge, depois da conferência, e acompanha até entrar; antes de qualquer push com ele ligado, ela o desarma, porque
    o GitHub não faz isso sozinho. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
@@ -77,6 +79,9 @@ npm run prompts:publish   # o reset apaga os prompts publicados
 npx tsc --noEmit && npm run lint
 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/<arquivo>.test.ts   # suíte inteira: CI da PR
 ```
+
+O aviso do início da sessão que manda confirmar a bancada com o dono é anterior ao ADR-048: vale a conferência de
+`.claude/rules/bancada.md`.
 
 ## Onde fica
 

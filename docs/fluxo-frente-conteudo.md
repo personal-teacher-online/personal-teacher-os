@@ -11,7 +11,7 @@
 > "Common workflows" com Claude Code) com: modelos por papel (§3), exceção adversarial
 > nomeada (§4), fluxo por milestone (§5) e checklist de sessão (§6). **Nesta frente, este
 > fluxo SUBSTITUI o fluxo multiagente da casa** (`~/dev/FLUXO-MULTIAGENTE.md`): sem Sol
-> como implementador, sem rodadas adversariais como rito. O que NÃO muda:
+> como implementador, sem subagentes (salvo o adversário da §4), sem rodadas adversariais como rito. O que NÃO muda:
 > as Leis do projeto (AGENTS.md) — regra de negócio no banco, migrations imutáveis, RLS,
 > auditoria — e o portão humano fechando cada etapa.
 > Plano vivo do ciclo: `docs/goals/conteudo-ciclo1.md` (v3 aprovada em 30/07).
@@ -95,7 +95,7 @@ um agente novo:
 | Diff final de `generate.ts` + rota do token | M2 (opcional) | superfície de segurança |
 
 Formato: colar artefato + invariantes + "ataque isto". Achados voltam para a sessão
-Claude corrigir; o dono arbitra divergências. Sem orquestração nem
+Claude corrigir; o dono arbitra divergências. Sem orquestração, sem outro subagente, sem
 cadeia automática. Papel invertido em relação ao fluxo antigo: Claude implementa
 (domina contexto, Leis e harness da casa), o agente novo ataca — cada um onde sua independência
 vale mais.

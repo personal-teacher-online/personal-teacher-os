@@ -1,6 +1,6 @@
 # ADR-043 — O fluxo de trabalho sai do CLAUDE.md e passa a morar nas skills
 
-**Data:** 16/11/2026 · **Status:** aceita (decisão do dono, 16/11/2026); o item 6 (merge autorizado pelo dono em chat) foi substituído pelo ADR-046 (17/11/2026), e com ele os trechos das Consequências que contam com o OK do dono antes do merge ou dizem que a sessão não aprova o próprio merge; o item 5 (revisão do Codex) e, no item 8, a bancada única e "uma PR com migration aberta por vez" foram substituídos pelo ADR-048 (04/12/2026); no item 8, "as permissões negadas do `settings.json`" ganharam duas regras e a lista `ask`, que ele não cita, deixou de existir
+**Data:** 16/11/2026 · **Status:** aceita (decisão do dono, 16/11/2026); o item 6 (merge autorizado pelo dono em chat) foi substituído pelo ADR-046 (17/11/2026), e com ele os trechos das Consequências que contam com o OK do dono antes do merge ou dizem que a sessão não aprova o próprio merge; o item 5 (revisão do Codex) e, no item 8, a espera por "bancada livre" e "uma PR com migration aberta por vez" foram substituídos pelo ADR-048 (04/12/2026); no item 8, "as permissões negadas do `settings.json`" ganharam duas regras e a lista `ask`, que ele não cita, deixou de existir
 
 ## Contexto
 
