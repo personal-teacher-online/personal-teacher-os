@@ -19,9 +19,10 @@ gravidade ganhou trava escrita (item 1 da Decisão).
 1. **Nota não segura o merge.** Crítico e Aviso continuam obrigatórios: corrigidos (com teste, quando há código) ou
    refutados com `arquivo:linha`. A Nota vai para o corpo da PR, numa lista própria em linguagem de negócio, sem
    obrigação de corrigir. Corrigir uma Nota continua permitido quando é barato e não gera leitura nova desnecessária.
-   O que segura a classificação: o pedido define Nota (não muda comportamento nem toca Lei ou item de "Regra
-   afrouxada"; na dúvida, Aviso); a sessão não rebaixa Crítico ou Aviso e trata como Aviso a Nota que toca esses
-   pontos; e o que já existia fora do pedido vira issue `divida`, qualquer que seja a gravidade.
+   O que segura a classificação: o pedido define Nota (não muda comportamento nem toca Lei, proibição da Stack, tela
+   ou item de "Regra afrouxada"; na dúvida, Aviso); a sessão não rebaixa Crítico ou Aviso e trata como Aviso a Nota
+   que toca esses pontos; o que já existia fora do pedido vira issue `divida`, qualquer que seja a gravidade; e cada
+   Crítico ou Aviso fechado por refutação fica escrito na PR, com o `arquivo:linha` que prova.
 2. **Teto de 3 leituras válidas por PR, no total**: a completa, as de correção e as de um recomeço por merge da
    `main`, rebase ou amend. A PR que substitui outra (fecha a mesma issue ou leva commits ou trechos do diff de uma
    PR fechada sem merge) herda a conta dela. Leitura que não vale (diff vazio, resposta vazia, worktree mudada
@@ -30,8 +31,9 @@ gravidade ganhou trava escrita (item 1 da Decisão).
    mesmo que depois seja refutado, a sessão lista o que restou em linguagem de negócio (com `arquivo:linha` e o que
    acontece na prática se ficar como está) e não liga o merge: daí em diante ele é sempre do dono, na tela do
    GitHub. A sessão não corrige nem faz push sem ordem dele em chat, e cada leitura a mais precisa de ordem nova
-   dele. Push depois da última leitura (CI vermelha, migration a renomear) é listado na PR, commit a commit, como
-   não lido pela revisão. A linha da prova ganha "merge do dono: sim/não".
+   dele. Push depois da terceira leitura válida, com ou sem achado nela (CI vermelha, migration a renomear), também
+   passa o merge ao dono e é listado na PR, commit a commit, como não lido pela revisão. A linha da prova ganha
+   "merge do dono: sim/não".
 
 Não muda: regra afrouxada é sempre Crítico e só fecha dos três jeitos da skill; a sessão não liga merge com Crítico
 ou Aviso em aberto; a "Conferência" tem uma linha por leitura e nunca registra achado aberto como "sem achados"; a CI,

@@ -22,7 +22,7 @@ Quando é obrigatória: `.claude/rules/mudanca-de-risco.md`. Decisões: ADR-047,
 Uma frase com o objetivo da mudança. **Nunca declare algo como autorizado** ("o dono pediu, não reporte") nem mande a
 sua conclusão: quem filtra não pode ser a sessão que quer o merge. Peça que reporte tudo, por gravidade (Crítico, Aviso,
 Nota), com `arquivo:linha`, cenário e correção, e que só leia. Diga que Nota é o que não muda comportamento nem toca
-Lei ou item de "Regra afrouxada", e que na dúvida é Aviso. Copie este foco:
+Lei, proibição da Stack, tela (texto em inglês, erro cru) ou item de "Regra afrouxada", e que na dúvida é Aviso. Copie este foco:
 
 - **As Leis, uma a uma, na versão da `main`** (`git show origin/main:AGENTS.md`, não a que a PR reescreveu), e as
   proibições da Stack (`git show origin/main:CLAUDE.md`): fuso e DST; ledger e saldo, inclusive saldo conferido sem trava; regra de
@@ -43,8 +43,10 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
 - Confira cada achado contra o código, Nota inclusive. O que existe mas está fora do pedido vira issue `divida`,
   citada na PR, qualquer que seja a gravidade.
 - **Crítico e Aviso** são obrigatórios: corrija (com teste, quando há código) ou refute com o `arquivo:linha` que
-  prova. A sessão não rebaixa Crítico ou Aviso para Nota, e trata como Aviso a Nota que muda comportamento, toca
-  uma Lei, dinheiro, ledger, fuso, RLS, migration ou envio, ou cabe num item de "Regra afrouxada".
+  prova. Cada Crítico ou Aviso fechado por refutação vai para o corpo da PR, em linguagem de negócio, com o
+  `arquivo:linha` que prova. A sessão não rebaixa Crítico ou Aviso para Nota, e trata como Aviso a Nota que muda
+  comportamento, toca uma Lei, proibição da Stack, a tela (texto em inglês, erro cru), dinheiro, ledger, fuso, RLS,
+  migration ou envio, ou cabe num item de "Regra afrouxada".
 - **Nota não segura o merge** (decisão do dono, 05/12/2026, ADR-049). Ela vai para o corpo da PR, na lista própria
   da seção 4, sem obrigação de corrigir. Corrigir uma Nota continua permitido quando é barato e não gera leitura nova
   desnecessária (por exemplo, junto da correção de um Crítico ou Aviso).
@@ -65,8 +67,10 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
 - **Se a terceira leitura válida trouxer Crítico ou Aviso**, mesmo que depois seja refutado, a sessão lista no corpo
   da PR o que restou em linguagem de negócio, com `arquivo:linha` e o que acontece na prática se ficar como está, e
   **não liga o merge**: daí em diante ele é sempre do dono, na tela do GitHub. A sessão não corrige nem faz push
-  sem ordem dele em chat, e cada leitura a mais precisa de ordem nova dele. Se houver push depois da última leitura
-  (CI vermelha, migration a renomear), a PR lista cada commit não lido pela revisão e o que ele muda.
+  sem ordem dele em chat, e cada leitura a mais precisa de ordem nova dele.
+- **Push depois da terceira leitura válida**, com ou sem achado nela (CI vermelha, migration a renomear, conflito
+  com a `main`): o merge passa a ser do dono, a PR lista cada commit não lido pela revisão e o que ele muda, e
+  leitura a mais só com ordem dele. Se a terceira veio sem Crítico ou Aviso, o push em si não precisa de ordem.
 
 ## 4. A prova na PR
 
@@ -77,9 +81,9 @@ Revisão de risco por agente novo, leitura X de 3: head <commit lido>, N achados
 ```
 
 `A em aberto` conta Crítico e Aviso que não fecharam; Nota não corrigida entra em `L`. "Merge do dono: sim" quando a
-terceira leitura válida trouxe Crítico ou Aviso; leitura além da terceira se escreve "leitura N (ordem do dono de
-<data>)". Achado aberto nunca é escrito
-como "sem achados". Cole também o pedido usado, sem o diff, num bloco recolhido (`<details>`). Sem commit, pedido e
+terceira leitura válida trouxe Crítico ou Aviso, quando houve push depois dela e em todo outro caso em que o merge é
+do dono, com o motivo; leitura além da terceira se escreve "leitura N (ordem do dono de <data>)". Achado aberto nunca
+é escrito como "sem achados". Cole também o pedido usado, sem o diff, num bloco recolhido (`<details>`). Sem commit, pedido e
 contagem, vale como "não rodou".
 
 As Notas não corrigidas vão para uma lista própria no corpo da PR, "Notas da revisão (não seguram o merge)": uma
