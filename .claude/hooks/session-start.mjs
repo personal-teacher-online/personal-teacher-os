@@ -102,10 +102,7 @@ linhas.push(
     'A suíte oficial de cada PR é a CI do GitHub.',
 )
 
-// Só na sessão principal: o agente auxiliar recebe a tarefa pronta de quem o chamou.
-if (entrada.hook_event_name !== 'SubagentStart') {
-  linhas.push(...(await andamento((args) => ghJson(args, cwd))))
-}
+linhas.push(...(await andamento((args) => ghJson(args, cwd), entrada.hook_event_name)))
 
 // Sai assim que o texto foi entregue: um `gh` travado não pode segurar o início da sessão.
 process.stdout.write(`${linhas.join('\n')}\n`, () => process.exit(0))

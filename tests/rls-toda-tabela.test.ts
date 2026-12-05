@@ -22,7 +22,8 @@ async function tabelasSemRls(sql: Sql): Promise<string[]> {
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = any(${schemasExpostos()})
-       and c.relkind in ('r', 'p')
+       -- view materializada (m) e tabela estrangeira (f) nao aceitam RLS: nos schemas da API nao podem existir
+       and c.relkind in ('r', 'p', 'm', 'f')
        and not c.relrowsecurity
      order by 1`
   return linhas.map((l) => l.nome).filter((nome) => !(nome in EXCECOES))

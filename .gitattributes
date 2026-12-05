@@ -2,21 +2,22 @@
 # CRLF quebra o .githooks/pre-commit no Mac e no Linux e suja o diff inteiro.
 * text=auto eol=lf
 
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.webp binary
-*.gif binary
-*.ico binary
-*.pdf binary
-*.pptx binary
-*.woff binary
-*.woff2 binary
-*.ttf binary
-*.otf binary
-*.mp3 binary
-*.mp4 binary
-*.zip binary
+# `-text`, nunca `binary` nem `-diff`: eles escondem o conteúdo do `git log` que o gitleaks lê na CI.
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.webp -text
+*.gif -text
+*.ico -text
+*.pdf -text
+*.pptx -text
+*.woff -text
+*.woff2 -text
+*.ttf -text
+*.otf -text
+*.mp3 -text
+*.mp4 -text
+*.zip -text
 
 # Entrou no repositório em CRLF; fica como está para não reescrever 780 linhas.
 .claude/skills/design-audit/** -text

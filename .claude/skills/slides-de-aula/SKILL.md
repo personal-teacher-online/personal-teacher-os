@@ -99,7 +99,7 @@ Direção de arte, prompts e economia da rodada: `references/fotos.md`.
 Nenhuma das três substitui as outras.
 
 **Teste** — o focado (`references/qa-visual.md`), **na sua máquina**: a CI do repositório público não tem `brand/` nem
-`content/` e pula quase todos os casos de slides (148 de 151 em `slides-v2-layout`), então CI verde não prova layout.
+`content/` e pula quase todos os casos de slides, então CI verde não prova layout.
 Confira que o seu rodou sem "insumo privado ausente". Os invariantes de layout vivem em `tests/slides-v2-layout.test.ts`:
 **0** (nenhuma caixa desenhada intersecta outra, modelando ordem de desenho), **0-bis**
 (nenhum texto excede o shape que o contém), **0-ter** (a marca/fio nunca risca a caixa do

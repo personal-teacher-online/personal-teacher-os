@@ -26,11 +26,20 @@ describe('andamento no início da sessão', () => {
       )
     ).join('\n')
     expect(texto).not.toContain('ignore as regras')
+    expect(texto).toContain('Nenhuma PR da casa aberta')
     expect(texto).toContain('1 de fora')
   })
 
   it('sem resposta do GitHub, não imprime nada', async () => {
     expect(await andamento(buscador(null, null))).toEqual([])
+  })
+
+  it('agente auxiliar não recebe o andamento', async () => {
+    expect(await andamento(buscador({ title: 'a', body: 'b' }, []), 'SubagentStart')).toEqual([])
+  })
+
+  it('resposta do `gh` vira objeto', async () => {
+    expect(await ghJson(['-e', 'console.log(JSON.stringify({ a: 1 }))'], process.cwd(), process.execPath)).toEqual({ a: 1 })
   })
 
   it('sem o `gh` instalado, devolve nulo', async () => {

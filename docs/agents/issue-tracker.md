@@ -93,7 +93,7 @@ ADR-046, que troca a de 09/11/2026). As regras:
    Se a PR já estiver na fila de merge, o `gh pr` não a tira de lá (`gh pr ready --undo` só a vira em
    rascunho): usar a mutação GraphQL `dequeuePullRequest` pelo `gh api graphql` e **conferir que saiu** antes
    de seguir.
-4. **Acompanhar até `MERGED`**; só então o trabalho está entregue. No resumo da rodada, dizer ao dono em
+4. **Acompanhar até `MERGED`**; só então o trabalho está entregue. Em seguida, reescrever a issue fixada #224. No resumo da rodada, dizer ao dono em
    linguagem de negócio o que entrou.
 
 ## Operações do wayfinder

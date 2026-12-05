@@ -65,6 +65,13 @@ describe('migration que já está na main não muda', () => {
     expect(conferir('main').status).toBe(1)
   })
 
+  it('migration nova com timestamp anterior ao último da main barra', () => {
+    repo.escrever('supabase/migrations/20251231000000_atrasada.sql', 'select 1;\n')
+    const r = conferir('main')
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('atrasada')
+  })
+
   it('sem base, ou com base que não existe, barra em vez de passar', () => {
     repo.escrever('docs/a.md', 'b\n')
     expect(conferir().status).toBe(1)
@@ -76,7 +83,13 @@ describe('migration que já está na main não muda', () => {
     const obrigatorio = ci.slice(ci.indexOf('name: tsc + lint + suíte'), ci.indexOf('\n  vazamento:'))
     const passo = obrigatorio.split(/\n {6}- /).find((p) => p.includes('migrations-imutaveis.mjs'))
     expect(passo, 'o passo saiu do job obrigatório').toBeDefined()
-    expect(passo).toContain("if: github.event_name != 'push'")
+    expect(passo).toContain("\n        if: github.event_name != 'push'\n")
+    expect(passo).toContain(
+      "BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}\n",
+    )
+    expect(passo).toContain('\n        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n')
     expect(passo).not.toContain('continue-on-error')
+    const cabecalho = obrigatorio.slice(0, obrigatorio.indexOf('\n    steps:'))
+    expect(cabecalho).not.toMatch(/^ {4}(if|continue-on-error):/m)
   })
 })
