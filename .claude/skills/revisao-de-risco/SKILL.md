@@ -5,7 +5,7 @@ description: Revisão obrigatória antes do merge, feita por um agente novo sem 
 
 # Revisão de risco
 
-Quando é obrigatória: `.claude/rules/mudanca-de-risco.md`. Decisões: ADR-047 e ADR-048.
+Quando é obrigatória: `.claude/rules/mudanca-de-risco.md`. Decisões: ADR-047, ADR-048 e ADR-049.
 
 ## 1. Rodar
 
@@ -39,8 +39,12 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
 
 ## 3. Depois da resposta
 
-- Confira cada achado contra o código, Nota inclusive: corrija (com teste, quando há código) ou refute com o
-  `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
+- Confira cada achado contra o código. **Crítico e Aviso** são obrigatórios: corrija (com teste, quando há código)
+  ou refute com o `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
+  A gravidade é a que o revisor deu: a sessão não rebaixa Crítico ou Aviso para Nota.
+- **Nota não segura o merge** (decisão do dono, 05/12/2026, ADR-049). Ela vai para o corpo da PR, na lista própria
+  da seção 4, sem obrigação de corrigir. Corrigir uma Nota continua permitido quando é barato e não gera leitura nova
+  desnecessária (por exemplo, junto da correção de um Crítico ou Aviso).
 - **Regra afrouxada só fecha de três jeitos**: a regra volta; o achado é refutado com a linha que prova que ela
   continua valendo; ou, **só para texto de regra**, o dono decidiu **aquele** afrouxamento em chat, e a PR diz a data, o
   que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Qualquer outro
@@ -49,15 +53,26 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
 - **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado
   (`git diff <revisado>..HEAD`). Mande junto os achados anteriores, sem a sua conclusão.
 - **Merge da `main` na branch, rebase ou amend**: a revisão recomeça inteira.
+- **Teto de 3 leituras por PR** (ADR-049): uma completa e até duas de correção. Contam todas as leituras válidas da
+  PR, inclusive as de um recomeço por merge da `main`, rebase ou amend. Não conta a que não vale (seção 1, item 4:
+  diff vazio, resposta vazia ou worktree mudada durante a leitura). Se a terceira leitura válida ainda trouxer
+  Crítico ou Aviso, a sessão para de corrigir, lista no corpo da PR o que restou em linguagem de negócio, com
+  `arquivo:linha` e o que acontece na prática se ficar como está, e **não liga o merge**: ele fica com o dono, na
+  tela do GitHub. Não há quarta leitura, e push depois da terceira anula a prova (seção 4), o que também deixa o
+  merge com o dono.
 
 ## 4. A prova na PR
 
 Na "Conferência", uma linha por leitura:
 
 ```
-Revisão de risco por agente novo: head <commit lido>, N achados, M corrigidos, K refutados, D decididos pelo dono, I em issue, A em aberto
+Revisão de risco por agente novo, leitura X de 3: head <commit lido>, N achados, M corrigidos, K refutados, D decididos pelo dono, I em issue, L notas listadas, A em aberto
 ```
 
-Cole também o pedido usado, sem o diff, num bloco recolhido (`<details>`). Sem commit, pedido e contagem, vale como "não
-rodou". O último commit lido tem de ser o head da PR: push depois da última leitura anula a prova. Regra, permissão, hook
+`A em aberto` conta Crítico e Aviso que não fecharam; Nota não corrigida entra em `L`. Achado aberto nunca é escrito
+como "sem achados". Cole também o pedido usado, sem o diff, num bloco recolhido (`<details>`). Sem commit, pedido e
+contagem, vale como "não rodou".
+
+As Notas não corrigidas vão para uma lista própria no corpo da PR, "Notas da revisão (não seguram o merge)": uma linha
+por Nota, em linguagem de negócio, com `arquivo:linha`. O último commit lido tem de ser o head da PR: push depois da última leitura anula a prova. Regra, permissão, hook
 ou passo de CI que mudou entra também no corpo da PR, numa linha em linguagem de negócio: é o que o dono lê.

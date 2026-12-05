@@ -13,7 +13,8 @@ e com ou sem label `risco:*`:
   Lei, Stack, trava ou forma de trabalhar.
 
 Fica fora a mudança só de texto em documento que não é regra (`Design.md`, runbook). Sem a prova da revisão na
-"Conferência", ou com achado em aberto, a sessão não liga o merge.
+"Conferência", ou com Crítico ou Aviso em aberto, a sessão não liga o merge. Nota não segura o merge, e a revisão tem
+teto de 3 leituras por PR (skill, seção 3; ADR-049).
 
 **Só com o dono**: scanner, `.githooks/`, `.claude/rules/dados-de-teste.md`, `scanner-protegido.yml` e a configuração do
 gitleaks mudam só com o label `dono-liberou`, posto por ele na tela do GitHub, nunca pela sessão. O check

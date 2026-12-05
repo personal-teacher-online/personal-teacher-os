@@ -1,6 +1,6 @@
 # ADR-048 — Arquivos de regra menores, uma frente de código por vez e revisão de risco como skill
 
-**Data:** 04/12/2026 · **Status:** aceita com o merge desta PR, feito pelo dono na tela do GitHub (plano aprovado por ele em chat em 04/12/2026)
+**Data:** 04/12/2026 · **Status:** aceita com o merge desta PR, feito pelo dono na tela do GitHub (plano aprovado por ele em chat em 04/12/2026); a exigência de fechar toda Nota antes do merge e a releitura sem limite foram substituídas pelo ADR-049 (05/12/2026)
 
 ## Contexto
 
