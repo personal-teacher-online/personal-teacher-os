@@ -43,14 +43,14 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
   que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Qualquer outro
   afrouxamento (permissão, CI, hook, scanner, teste, container, cabeçalho) fica em aberto: o merge é do dono, na tela do
   GitHub.
-- **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado. Rode `git fetch origin`
-  e `git log -p --diff-merges=remerge HEAD --not <revisado> origin/main`, que deixa de fora só o que já está na `main` e
-  mostra conflito resolvido à mão. Mande junto os achados anteriores, sem a sua conclusão.
+- **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado
+  (`git diff <revisado>..HEAD`). Mande junto os achados anteriores, sem a sua conclusão.
 - **Merge da `main` na branch, rebase ou amend**: a revisão recomeça inteira.
 
 ## 4. A prova na PR
 
 Na "Conferência": `Revisão de risco por agente novo: head <commit revisado>, N achados, M corrigidos, K refutados`, e a
 linha de cada releitura. Cole também o pedido usado, sem o diff, num bloco recolhido
-(`<details>`). Sem commit, pedido e contagem, vale como "não rodou". Regra, permissão, hook ou passo de CI que mudou
+(`<details>`). Sem commit, pedido e contagem, vale como "não rodou". O último commit
+lido tem de ser o head da PR: push depois da última leitura anula a prova. Regra, permissão, hook ou passo de CI que mudou
 entra também no corpo da PR, numa linha em linguagem de negócio: é o que o dono lê.
