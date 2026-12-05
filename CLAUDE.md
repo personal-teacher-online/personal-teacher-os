@@ -59,9 +59,8 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
    afrouxe teste: se o teste achou um bug, o bug é o problema.
 3. **Mudança de comportamento sai com teste** que falha sem ela. Desvio de blueprint ou de decisão sai com ADR.
 4. **Uma frente de código por vez**: uma PR aberta que mude algo além de documentação (migration, CI, prompt e texto
-   de regra contam). Antes de começar, confira `gh pr list` e `git worktree list` (conta a que tem trabalho
-   fora da `main`), e abra a PR em rascunho
-   no primeiro commit; exceção é do dono. Pesquisa e documentação podem correr ao lado.
+   de regra contam). Antes de começar, confira `gh pr list`, e abra a PR em rascunho no
+   primeiro commit; exceção é do dono. Pesquisa e documentação podem correr ao lado.
 5. **`main` só por PR com CI verde e fila de merge**; `--no-verify`, `--force` e push direto não existem. A sessão liga
    o merge, depois da conferência, e acompanha até entrar; antes de qualquer push com ele ligado, ela o desarma, porque
    o GitHub não faz isso sozinho. PR com comentário ou review do dono só entra com ordem dele. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
@@ -76,7 +75,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 ## Comandos
 
 ```bash
-npx supabase start   # banco local; antes de `start`, `db reset`, suíte ou worker, ler .claude/rules/bancada.md
+npx supabase start   # banco local; antes de start, stop, `db reset`, e2e:bancada, suíte ou worker, ler .claude/rules/bancada.md
 npm run dev          # para conferir tela, use o rito de build da mesma regra
 npm run prompts:publish   # o reset apaga os prompts publicados
 npx tsc --noEmit && npm run lint

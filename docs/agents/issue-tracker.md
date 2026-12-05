@@ -73,8 +73,9 @@ ADR-046, que troca a de 09/11/2026). As regras:
    sem draft, `MERGEABLE`, zero comentário e zero review do dono (havendo algum, vale o item 3), e `headRefOid` igual ao `git rev-parse HEAD`
    da worktree; `gh pr checks <M>` rodando ou verde; a seção "Conferência" com veredito, inclusive a da
    skill `revisao-de-risco`, sem achado em aberto, quando `.claude/rules/mudanca-de-risco.md` a exige. A sessão também
-   liga o merge de mudança de regra (ADR-048), menos o da PR que criou o ADR-048, que é do dono. PR com migration: depois de
-   `git fetch`, o timestamp dela é maior que o último da `origin/main`. Faltou uma: dizer qual e não ligar.
+   liga o merge de mudança de regra (ADR-048), menos o da PR que criou o ADR-048 e o de afrouxamento fora do texto de
+   regra, que são do dono. PR com migration: depois de
+   `git fetch`, o timestamp dela é maior que o último da `origin/main`, e de novo se outra migration entrar com o merge ligado. Faltou uma: dizer qual e não ligar.
 2. **Ligar amarrado ao commit**: `gh pr merge <M> --match-head-commit <os 40 caracteres do head, por extenso> --auto --squash`.
    Nunca variável de shell no lugar do SHA: ela não sobrevive entre chamadas, e a flag vazia liga o merge sem
    amarrar a commit nenhum, sem erro. Registrar no corpo da PR ou na issue a hora e o commit. O

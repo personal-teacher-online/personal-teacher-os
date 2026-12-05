@@ -44,7 +44,7 @@ outra sessão deixou montado não aparece aqui: se souber de uma usando a bancad
   quem vigia é `tests/acl-higiene.test.ts`. O padrão do Postgres até se muda sem superusuário
   (`ALTER DEFAULT PRIVILEGES FOR ROLE ... REVOKE`, só na forma global, sem `IN SCHEMA`), mas a casa não usa: pegaria
   também as funções futuras de extensão (`20260804000200_higiene_acl_anon.sql`, item 4).
-- O teste local pega a abertura para `PUBLIC`, mas não o grant nominal (a `anon`, por exemplo) que o privilégio padrão dá
+- O teste local pega a abertura para `PUBLIC`, mas não o grant nominal (a `authenticated`, por exemplo) que o privilégio padrão dá
   só em produção: esse se sonda lá.
 - Migrations com nome anonimizado (ADR-039) diferem, por decisão, do que produção aplicou, e nenhuma ferramenta acusa.
   No `db reset` o backfill de uma delas não acha linha, e o fuso da professora vem do seed. Lista no ADR.

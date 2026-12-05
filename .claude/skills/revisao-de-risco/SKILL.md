@@ -40,14 +40,13 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
   `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
 - **Regra afrouxada só fecha de três jeitos**: a regra volta; o achado é refutado com a linha que prova que ela
   continua valendo; ou, **só para texto de regra**, o dono decidiu **aquele** afrouxamento em chat, e a PR diz a data, o
-  que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Afrouxar permissão, CI, hook ou
-  scanner fica em aberto: o merge é do dono, na tela do GitHub.
+  que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Qualquer outro
+  afrouxamento (permissão, CI, hook, scanner, teste, container, cabeçalho) fica em aberto: o merge é do dono, na tela do
+  GitHub.
 - **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado. Rode `git fetch origin`
   e `git log -p --diff-merges=remerge HEAD --not <revisado> origin/main`, que deixa de fora só o que já está na `main` e
   mostra conflito resolvido à mão. Mande junto os achados anteriores, sem a sua conclusão.
-- **Merge limpo da `main`** mostra só o cabeçalho, sem diff. Se ele não mexeu em arquivo, função ou tabela que a PR também
-  altera, registre "merge limpo" com o commit novo; se mexeu, o agente novo relê a PR inteira.
-- Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
+- **Merge da `main` na branch, rebase ou amend**: a revisão recomeça inteira.
 
 ## 4. A prova na PR
 

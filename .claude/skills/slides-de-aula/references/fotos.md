@@ -71,7 +71,7 @@ Blocos prontos em `comum.ts`, ratificados um a um:
 3. **`painelQueEnsina(linhas)`** — o painel É a aula (`DELAYED`, `BOARDING`, `GATE`). Quem
    chama **dita as linhas exatas**; nada é deixado à imaginação do modelo.
 
-A régua por trás das três (`docs/decisions/025-texto-de-ia-em-foto-de-aula.md`): **o modelo
+A régua por trás das três (`docs/decisions/026-texto-de-ia-em-foto-de-aula.md`): **o modelo
 erra o que inventa e acerta a palavra curta que se manda escrever.** Continua proibido sem
 exceção: nome de país, brasão, bandeira, logo de empresa real, texto longo e garrancho. A
 conferência automática guarda a régua `marca`; **a grafia é responsabilidade do olho**.
