@@ -37,8 +37,8 @@ Contexto único:
 ## Usar o vocabulário do glossário
 
 Quando a saída nomear um conceito do domínio (título de issue, proposta de refatoração, hipótese, nome de teste),
-usar o termo como está no `GLOSSARY.md` e, enquanto ele não existir, como está no `CLAUDE.md`. Se o conceito não
-está em nenhum dos dois, ou a linguagem é inventada (repensar), ou há uma lacuna real (anotar para a
+usar o termo como está no `GLOSSARY.md` e, enquanto ele não existir, como está no `CLAUDE.md` e no `AGENTS.md`. Se o conceito não
+está em nenhum deles, ou a linguagem é inventada (repensar), ou há uma lacuna real (anotar para a
 `/domain-modeling`).
 
 ## Apontar conflito com decisão registrada
