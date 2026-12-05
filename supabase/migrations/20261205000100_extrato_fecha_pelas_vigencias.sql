@@ -1,86 +1,37 @@
 -- Extrato da professora: o fechamento paga pelas vigências e a correção
 -- retroativa parte do valor que foi pago de verdade.
 --
--- 1) close_teacher_statement (corpo vigente: 20260713000600) ainda pagava
---    horas × teachers.hourly_rate_cents, que é só informativo desde a F9, e
---    deixava base_cents com o valor do rascunho. Agora recalcula base_cents
---    pela soma por aula (_teacher_payable_cents) e o total sai dela.
+-- 1) teacher_statements.paid_base_cents (coluna gerada): o que o extrato paga
+--    pelas aulas do próprio período, total menos as duas parcelas de ajuste.
+--    Uma definição só, para a correção retroativa e para as telas.
 -- 2) generate_teacher_statement (corpo vigente: 20260718001100) comparava a
---    verdade recalculada de um período fechado com base_cents. Agora compara
---    com o que o fechamento pagou: total − ajustes retroativos − ajustes
---    manuais. Vale também para os extratos fechados antes desta migration,
---    sem mexer em linha gravada. Só o laço retroativo mudou (marcado NOVO).
--- 3) Professora cadastrada com valor/hora > 0 nasce com vigência inicial
---    (1900-01-01, como a semente da F9), e o backfill dá a mesma vigência a
---    quem tem valor > 0 e não tinha: o cadastro deixa de ser o valor de todas
---    as datas. O backfill congela o valor atual, o mesmo que o fallback já
---    usava, e nenhum número muda hoje; para se o cadastro diverge do que um
---    extrato fechado pagou.
--- 4) delete_teacher apaga, com auditoria, as vigências de quem não tem
+--    verdade recalculada de um período fechado com base_cents, que podia ser a
+--    do rascunho. Agora compara com paid_base_cents. Vale também para os
+--    extratos fechados antes desta migration, sem mexer em linha gravada. Só o
+--    laço retroativo mudou (marcado NOVO).
+-- 3) close_teacher_statement (corpo vigente: 20260713000600) pagava horas ×
+--    teachers.hourly_rate_cents, só informativo desde a F9, e deixava a base
+--    do rascunho. Agora recalcula o rascunho inteiro pelo gerador (base pelas
+--    vigências e correção retroativa) e só então fecha.
+-- 4) Vigência inicial (1900-01-01, como a semente da F9) para toda professora
+--    com valor/hora: no cadastro, quando o valor passa de 0 a > 0 sem aula dada,
+--    e por backfill montado pela história paga. Com aula dada sem valor, a
+--    mudança no cadastro é recusada: o valor pago muda pela vigência.
+-- 5) delete_teacher apaga, com auditoria, as vigências de quem não tem
 --    história; a FK continua sem cascade.
 --
--- Lei 9 (centavos), Lei 3 (conta no banco), Lei 8 (auditoria).
+-- Lei 9 (centavos), Lei 3 (conta no banco), Lei 8 (auditoria). ADR-050.
 
 -- ---------------------------------------------------------------------------
--- 1) Fechamento pelas vigências
+-- 1) Valor das aulas do período, numa definição só
 -- ---------------------------------------------------------------------------
-create or replace function public.close_teacher_statement(
-  p_statement uuid,
-  p_actor uuid default null
-) returns void
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  v_actor uuid;
-  v_st teacher_statements%rowtype;
-  v_rate int;
-  v_hours numeric;
-  v_base_cents int;
-  v_total_cents int;
-begin
-  if public.app_role() <> 'admin' then
-    raise exception 'close_teacher_statement é restrita à admin (D10)';
-  end if;
-  v_actor := coalesce(auth.uid(), p_actor);
-
-  select * into v_st from teacher_statements where id = p_statement for update;
-  if not found then
-    raise exception 'statement % não existe', p_statement;
-  end if;
-  if v_st.status <> 'draft' then
-    raise exception 'statement % não é draft (estado: %)', p_statement, v_st.status;
-  end if;
-  if v_st.period_end >= public.business_today() then
-    raise exception 'período só fecha depois de ENCERRADO no fuso do negócio (termina %, hoje é %)',
-      v_st.period_end, public.business_today();
-  end if;
-
-  -- Recongela NO FECHAMENTO (o draft pode estar velho): horas, base por aula
-  -- (duração × vigência da data) e o valor/hora informativo do início do
-  -- período. As duas parcelas de ajuste (retro + manual) entram como estão.
-  v_hours := public._teacher_payable_hours(v_st.teacher_id, v_st.period_start, v_st.period_end);
-  v_base_cents := public._teacher_payable_cents(v_st.teacher_id, v_st.period_start, v_st.period_end);
-  v_rate := public._teacher_rate_on(v_st.teacher_id, v_st.period_start);
-  v_total_cents := v_base_cents + v_st.adjustments_cents + v_st.manual_adjustments_cents;
-
-  update teacher_statements
-     set audited_hours = v_hours,
-         rate_cents = v_rate,
-         base_cents = v_base_cents,
-         total_cents = v_total_cents,
-         status = 'closed'
-   where id = p_statement;
-
-  perform public.log_audit(v_actor, 'close_teacher_statement', 'teacher_statements',
-    p_statement::text,
-    jsonb_build_object('audited_hours', v_hours, 'rate_cents', v_rate,
-                       'base_cents', v_base_cents,
-                       'base_cents_do_rascunho', v_st.base_cents,
-                       'total_cents', v_total_cents));
-end;
-$$;
+alter table teacher_statements
+  add column paid_base_cents int
+  generated always as (total_cents - coalesce(adjustments_cents, 0) - manual_adjustments_cents) stored;
+comment on column teacher_statements.paid_base_cents is
+  'ADR-050: o que o extrato paga pelas aulas do próprio período (total menos '
+  'ajuste retroativo e ajuste manual). É a base paga que a correção retroativa '
+  'usa para os períodos fechados, e o que as telas mostram ao lado das horas.';
 
 -- ---------------------------------------------------------------------------
 -- 2) Gerador: a base paga de um fechado é o que o fechamento pagou
@@ -166,7 +117,7 @@ begin
   -- (soma só sobre applied_in fechado: draft abandonado não conta como pago).
   for v_retro in
     select s.id, s.period_start, s.period_end, s.audited_hours, s.rate_cents,
-           s.base_cents, s.total_cents, s.adjustments_cents, s.manual_adjustments_cents
+           s.base_cents, s.paid_base_cents
     from teacher_statements s
     where s.teacher_id = p_teacher and s.status = 'closed'
   loop
@@ -183,11 +134,14 @@ begin
       where sra.divergent_statement_id = v_retro.id
         and ap.status = 'closed';
       -- NOVO: a base PAGA é o que o fechamento pagou pelas aulas do próprio
-      -- período (total menos as duas parcelas de ajuste), e não base_cents,
-      -- que antes desta migration podia ser a do rascunho. Para statements
-      -- pré-F9 dá o mesmo número de antes (horas × rate congelado).
-      v_paid_base_cents :=
-        v_retro.total_cents - v_retro.adjustments_cents - v_retro.manual_adjustments_cents;
+      -- período (paid_base_cents: total menos as duas parcelas de ajuste), e
+      -- não base_cents, que antes desta migration podia ser a do rascunho.
+      -- Para statements pré-F9 dá o mesmo número de antes.
+      v_paid_base_cents := v_retro.paid_base_cents;
+      if v_paid_base_cents is null then
+        raise exception 'extrato fechado % (%–%) sem total gravado: a correção retroativa não tem de onde partir',
+          v_retro.id, v_retro.period_start, v_retro.period_end;
+      end if;
       -- F9: a verdade recomputada usa a VIGÊNCIA da data de cada aula.
       v_delta_cents :=
         public._teacher_payable_cents(p_teacher, v_retro.period_start, v_retro.period_end)
@@ -241,19 +195,80 @@ begin
 end;
 $function$;
 
+
 -- ---------------------------------------------------------------------------
--- 3) Toda professora com valor/hora > 0 tem vigência inicial
+-- 3) Fechamento: recalcula o rascunho pelo gerador e fecha
+-- ---------------------------------------------------------------------------
+-- O rascunho pode estar velho (aula dada depois dele, aula que deixou de ser
+-- pagável, período fechado corrigido depois). Fechar é gerar de novo e só então
+-- congelar: base pelas vigências, correção retroativa líquida e ajuste manual
+-- preservado, tudo pela mesma conta do gerador, que registra o seu audit_log.
+create or replace function public.close_teacher_statement(
+  p_statement uuid,
+  p_actor uuid default null
+) returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_actor uuid;
+  v_st teacher_statements%rowtype;
+  v_draft_base_cents int;
+  v_draft_adjustments_cents int;
+begin
+  if public.app_role() <> 'admin' then
+    raise exception 'close_teacher_statement é restrita à admin (D10)';
+  end if;
+  v_actor := coalesce(auth.uid(), p_actor);
+
+  select * into v_st from teacher_statements where id = p_statement for update;
+  if not found then
+    raise exception 'statement % não existe', p_statement;
+  end if;
+  if v_st.status <> 'draft' then
+    raise exception 'statement % não é draft (estado: %)', p_statement, v_st.status;
+  end if;
+  if v_st.period_end >= public.business_today() then
+    raise exception 'período só fecha depois de ENCERRADO no fuso do negócio (termina %, hoje é %)',
+      v_st.period_end, public.business_today();
+  end if;
+  v_draft_base_cents := v_st.base_cents;
+  v_draft_adjustments_cents := v_st.adjustments_cents;
+
+  perform public.generate_teacher_statement(
+    v_st.teacher_id, v_st.period_start, v_st.period_end, v_actor);
+
+  select * into v_st from teacher_statements where id = p_statement;
+  update teacher_statements set status = 'closed' where id = p_statement;
+
+  perform public.log_audit(v_actor, 'close_teacher_statement', 'teacher_statements',
+    p_statement::text,
+    jsonb_build_object('audited_hours', v_st.audited_hours, 'rate_cents', v_st.rate_cents,
+                       'base_cents', v_st.base_cents,
+                       'adjustments_cents', v_st.adjustments_cents,
+                       'manual_adjustments_cents', v_st.manual_adjustments_cents,
+                       'total_cents', v_st.total_cents,
+                       'base_cents_do_rascunho', v_draft_base_cents,
+                       'adjustments_cents_do_rascunho', v_draft_adjustments_cents));
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4) Vigência inicial de toda professora com valor/hora
 -- ---------------------------------------------------------------------------
 -- Sem vigência, _teacher_rate_on cai no cadastro para TODAS as datas, e editar
 -- o valor na ficha reescreveria a verdade dos períodos fechados. A vigência
--- inicial (1900-01-01) nasce com o valor do cadastro quando a professora é
--- cadastrada, ainda sem nenhuma aula: não paga nada que já passou. Quem é
--- cadastrada com 0 ou sem valor fica como hoje (vale o cadastro) até a admin
--- criar uma vigência na ficha. Mudar o valor depois é pela vigência só-futuro
--- (admin_add_rate_period).
+-- inicial (1900-01-01) só nasce com o valor do cadastro enquanto a professora
+-- não tem aula no passado, então não paga nada que já passou. Com aula dada
+-- sem valor, mudar o valor no cadastro é recusado: daí em diante o valor pago
+-- muda pela vigência só-futuro (admin_add_rate_period).
 
-create or replace function public.teacher_initial_rate_period()
-returns trigger
+create or replace function public._teacher_add_initial_rate_period(
+  p_teacher uuid,
+  p_rate_cents int,
+  p_origem text
+) returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -262,67 +277,187 @@ declare
   v_id uuid;
 begin
   insert into teacher_rate_periods (teacher_id, valid_from, rate_cents, created_by)
-  values (new.id, date '1900-01-01', new.hourly_rate_cents, auth.uid())
+  values (p_teacher, date '1900-01-01', p_rate_cents, auth.uid())
   on conflict (teacher_id, valid_from) do nothing
   returning id into v_id;
   if v_id is not null then
     perform public.log_audit(auth.uid(), 'add_rate_period', 'teacher_rate_periods', v_id::text,
-      jsonb_build_object('teacher_id', new.id, 'valid_from', date '1900-01-01',
-                         'rate_cents', new.hourly_rate_cents,
-                         'origem', 'valor do cadastro (vigência inicial)'));
+      jsonb_build_object('teacher_id', p_teacher, 'valid_from', date '1900-01-01',
+                         'rate_cents', p_rate_cents, 'origem', p_origem));
   end if;
+end;
+$$;
+revoke execute on function public._teacher_add_initial_rate_period(uuid, int, text)
+  from public, anon, authenticated, service_role;
+
+create or replace function public.teacher_initial_rate_period()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  perform public._teacher_add_initial_rate_period(
+    new.id, new.hourly_rate_cents, 'valor do cadastro (vigência inicial)');
   return null;
 end;
 $$;
 revoke execute on function public.teacher_initial_rate_period() from public, anon, authenticated;
 
+drop trigger if exists teachers_initial_rate_period on teachers;
 create trigger teachers_initial_rate_period
   after insert on teachers
   for each row
   when (new.hourly_rate_cents > 0)
   execute function public.teacher_initial_rate_period();
 
--- Backfill: quem tem valor > 0 e ainda não tem vigência inicial ganha uma com
--- o valor atual (o mesmo que o fallback usa hoje: nenhum número muda).
--- Antes, a conferência: se um extrato fechado dessa professora foi pago por
--- outro valor do cadastro, a ficha foi editada depois, e congelar o valor de
--- hoje viraria ajuste retroativo sem volta. A migration para e a dona decide
--- qual valor vale antes de aplicar.
-do $$
-declare
-  v_divergentes text;
+-- Valor que passa a existir depois do cadastro (cadastrada com 0).
+create or replace function public.teacher_rate_set_later()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
 begin
-  select string_agg(distinct t.id::text, ', ') into v_divergentes
-  from teachers t
-  join teacher_statements s on s.teacher_id = t.id and s.status = 'closed'
-  where t.hourly_rate_cents > 0
-    and not exists (select 1 from teacher_rate_periods trp
-                     where trp.teacher_id = t.id and trp.valid_from = date '1900-01-01')
-    and s.rate_cents is distinct from t.hourly_rate_cents;
-  if v_divergentes is not null then
-    raise exception 'Backfill da vigência inicial: extrato fechado pago por valor/hora diferente do cadastro atual nas professoras %; confira o valor certo antes de aplicar', v_divergentes;
+  if exists (select 1 from teacher_rate_periods
+              where teacher_id = new.id and valid_from = date '1900-01-01') then
+    return new; -- já tem vigência inicial: o cadastro é só informativo
   end if;
+  if exists (select 1 from class_instances
+              where teacher_id = new.id and starts_at_utc < now())
+     or exists (select 1 from teacher_statements where teacher_id = new.id) then
+    raise exception 'Esta professora já deu aula sem valor/hora no cadastro. O valor pago muda pela vigência, só daqui para a frente: crie uma vigência na ficha.';
+  end if;
+  perform public._teacher_add_initial_rate_period(
+    new.id, new.hourly_rate_cents, 'valor do cadastro (vigência inicial, sem aula dada)');
+  return new;
 end;
 $$;
+revoke execute on function public.teacher_rate_set_later() from public, anon, authenticated;
 
-with ins as (
-  insert into teacher_rate_periods (teacher_id, valid_from, rate_cents)
-  select t.id, date '1900-01-01', t.hourly_rate_cents
-  from teachers t
-  where t.hourly_rate_cents > 0
-    and not exists (select 1 from teacher_rate_periods trp
-                     where trp.teacher_id = t.id and trp.valid_from = date '1900-01-01')
-  returning id, teacher_id, rate_cents
-)
-insert into audit_log (actor, action, entity, entity_id, diff)
-select null, 'add_rate_period', 'teacher_rate_periods', ins.id::text,
-       jsonb_build_object('teacher_id', ins.teacher_id, 'valid_from', date '1900-01-01',
-                          'rate_cents', ins.rate_cents,
-                          'origem', 'backfill: valor do cadastro (vigência inicial)')
-from ins;
+drop trigger if exists teachers_rate_set_later on teachers;
+create trigger teachers_rate_set_later
+  before update of hourly_rate_cents on teachers
+  for each row
+  when (new.hourly_rate_cents > 0
+        and new.hourly_rate_cents is distinct from old.hourly_rate_cents)
+  execute function public.teacher_rate_set_later();
+
+-- Backfill pela história paga. Para cada professora sem vigência inicial que
+-- tem valor no cadastro ou extrato fechado pago, a vigência reproduz o que o
+-- banco usou até hoje antes da primeira vigência que ela já tenha:
+--   • sem extrato fechado: 1900 com o valor do cadastro (o fallback de hoje);
+--   • com extratos fechados: 1900 com o valor/hora do primeiro, uma vigência
+--     no início de cada extrato em que o valor mudou (o fechamento antigo pagou
+--     o período inteiro por esse valor) e o cadastro atual a partir do dia
+--     seguinte ao último fechado, se diferente.
+-- Assim a verdade de cada período fechado é o que ele pagou (a menos de
+-- centavos de arredondamento por aula) e o retroativo não inventa diferença.
+-- Para, com a professora no erro, quando a história não cabe em vigência
+-- (extrato fechado a 0, ou cadastro zerado depois de pagar): a dona decide.
+create or replace function public._backfill_initial_rate_periods(p_teacher uuid default null)
+returns int
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_t record;
+  v_s record;
+  v_limit date;
+  v_prev int;
+  v_last_end date;
+  v_n int := 0;
+  v_id uuid;
+begin
+  for v_t in
+    select t.id, t.hourly_rate_cents
+    from teachers t
+    where (p_teacher is null or t.id = p_teacher)
+      and not exists (select 1 from teacher_rate_periods trp
+                       where trp.teacher_id = t.id and trp.valid_from = date '1900-01-01')
+      and (t.hourly_rate_cents > 0
+           or exists (select 1 from teacher_statements s
+                       where s.teacher_id = t.id and s.status = 'closed' and s.rate_cents > 0))
+    order by t.id
+  loop
+    select coalesce(min(valid_from), date 'infinity') into v_limit
+    from teacher_rate_periods where teacher_id = v_t.id;
+
+    if exists (select 1 from teacher_statements s
+                where s.teacher_id = v_t.id and s.status = 'closed'
+                  and s.period_start < v_limit and coalesce(s.rate_cents, 0) <= 0) then
+      raise exception 'Backfill da vigência inicial: a professora % tem extrato fechado sem valor/hora; a história não cabe em vigência, decida antes de aplicar', v_t.id;
+    end if;
+
+    v_prev := null;
+    v_last_end := null;
+    for v_s in
+      select s.period_start, s.period_end, s.rate_cents
+      from teacher_statements s
+      where s.teacher_id = v_t.id and s.status = 'closed' and s.period_start < v_limit
+      order by s.period_start
+    loop
+      if v_prev is null or v_s.rate_cents <> v_prev then
+        insert into teacher_rate_periods (teacher_id, valid_from, rate_cents)
+        values (v_t.id,
+                case when v_prev is null then date '1900-01-01' else v_s.period_start end,
+                v_s.rate_cents)
+        on conflict (teacher_id, valid_from) do nothing
+        returning id into v_id;
+        if v_id is not null then
+          v_n := v_n + 1;
+          perform public.log_audit(null, 'add_rate_period', 'teacher_rate_periods', v_id::text,
+            jsonb_build_object('teacher_id', v_t.id,
+                               'valid_from', case when v_prev is null then date '1900-01-01'
+                                                  else v_s.period_start end,
+                               'rate_cents', v_s.rate_cents,
+                               'origem', 'backfill: valor/hora do extrato fechado'));
+        end if;
+        v_prev := v_s.rate_cents;
+      end if;
+      v_last_end := v_s.period_end;
+    end loop;
+
+    if v_prev is null then
+      -- sem extrato fechado: o fallback de hoje (valor do cadastro, > 0 aqui)
+      insert into teacher_rate_periods (teacher_id, valid_from, rate_cents)
+      values (v_t.id, date '1900-01-01', v_t.hourly_rate_cents)
+      on conflict (teacher_id, valid_from) do nothing
+      returning id into v_id;
+      if v_id is not null then
+        v_n := v_n + 1;
+        perform public.log_audit(null, 'add_rate_period', 'teacher_rate_periods', v_id::text,
+          jsonb_build_object('teacher_id', v_t.id, 'valid_from', date '1900-01-01',
+                             'rate_cents', v_t.hourly_rate_cents,
+                             'origem', 'backfill: valor do cadastro'));
+      end if;
+    elsif coalesce(v_t.hourly_rate_cents, 0) <= 0 then
+      raise exception 'Backfill da vigência inicial: a professora % tem extrato fechado pago e o cadastro está sem valor/hora; decida o valor antes de aplicar', v_t.id;
+    elsif v_t.hourly_rate_cents <> v_prev and v_last_end + 1 < v_limit then
+      insert into teacher_rate_periods (teacher_id, valid_from, rate_cents)
+      values (v_t.id, v_last_end + 1, v_t.hourly_rate_cents)
+      on conflict (teacher_id, valid_from) do nothing
+      returning id into v_id;
+      if v_id is not null then
+        v_n := v_n + 1;
+        perform public.log_audit(null, 'add_rate_period', 'teacher_rate_periods', v_id::text,
+          jsonb_build_object('teacher_id', v_t.id, 'valid_from', v_last_end + 1,
+                             'rate_cents', v_t.hourly_rate_cents,
+                             'origem', 'backfill: valor do cadastro depois do último fechado'));
+      end if;
+    end if;
+  end loop;
+  return v_n;
+end;
+$$;
+revoke execute on function public._backfill_initial_rate_periods(uuid)
+  from public, anon, authenticated, service_role;
+
+select public._backfill_initial_rate_periods();
 
 -- ---------------------------------------------------------------------------
--- 4) delete_teacher apaga também as vigências (corpo vigente: 20260715001200)
+-- 5) delete_teacher apaga também as vigências (corpo vigente: 20260715001200)
 -- ---------------------------------------------------------------------------
 -- Só apaga professora sem contrato, aula, janela nem extrato: as vigências dela
 -- nunca pagaram nada. A FK continua sem cascade (nenhum outro caminho apaga

@@ -55,7 +55,7 @@ async function close(statementId: string): Promise<void> {
 
 async function statement(id: string) {
   const [row] = await sql`
-    select base_cents, adjustments_cents, manual_adjustments_cents, total_cents, rate_cents, status
+    select base_cents, adjustments_cents, manual_adjustments_cents, total_cents, paid_base_cents, rate_cents, status
     from teacher_statements where id = ${id}`
   return row
 }
@@ -137,6 +137,43 @@ describe('fechamento depois do rascunho, sem gerar de novo', () => {
   })
 })
 
+describe('o fechamento refaz o rascunho inteiro', () => {
+  it('correção de período fechado que muda depois do rascunho entra pelo valor de agora', async () => {
+    const c = await createPrivateContract(sql)
+    const D20 = daysFromToday(-20)
+    const D11 = daysFromToday(-11)
+    await pastClass(c, D20)
+    await close(await generate(c.teacherId, D20, D11))
+
+    const st = await generate(c.teacherId, D10(), D1())
+    expect((await statement(st)).adjustments_cents).toBe(0)
+    await pastClass(c, daysFromToday(-15)) // aula esquecida do período fechado
+    await close(st)
+    const fechado = await statement(st)
+    expect(fechado.adjustments_cents).toBe(10000)
+    expect(fechado.total_cents).toBe(10000)
+
+    const seguinte = await statement(await generate(c.teacherId, D0(), D0()))
+    expect(seguinte.adjustments_cents).toBe(0)
+  })
+
+  it('vigência que começa no meio do período: cada aula pelo valor da sua data', async () => {
+    const c = await createPrivateContract(sql)
+    await sql`
+      insert into teacher_rate_periods (teacher_id, valid_from, rate_cents)
+      values (${c.teacherId}, ${D5()}, 15000)`
+    await pastClass(c, D10())
+    await pastClass(c, D5())
+    const st = await generate(c.teacherId, D10(), D1())
+    await close(st)
+    const fechado = await statement(st)
+    expect(fechado.base_cents).toBe(25000)
+    expect(fechado.total_cents).toBe(25000)
+    expect(fechado.paid_base_cents).toBe(25000)
+    expect(fechado.rate_cents).toBe(10000) // informativo: o do início do período
+  })
+})
+
 describe('vigência inicial de toda professora com valor/hora', () => {
   it('professora nova nasce com vigência; editar o valor na ficha não gera ajuste nos fechados', async () => {
     const c = await createPrivateContract(sql)
@@ -154,9 +191,24 @@ describe('vigência inicial de toda professora com valor/hora', () => {
     expect(seguinte.adjustments_cents).toBe(0)
   })
 
-  it('professora cadastrada sem valor não ganha vigência ao receber valor depois (vale o cadastro, como antes)', async () => {
+  it('cadastrada sem valor e sem aula: o valor que chega depois vira a vigência inicial', async () => {
     const [t] = await sql`insert into teachers (hourly_rate_cents) values (0) returning id`
+    expect(await sql`select 1 from teacher_rate_periods where teacher_id = ${t.id}`).toHaveLength(0)
     await sql`update teachers set hourly_rate_cents = 8000 where id = ${t.id}`
+    await sql`update teachers set hourly_rate_cents = 9000 where id = ${t.id}`
+    const vig = await sql`
+      select valid_from::text as desde, rate_cents
+      from teacher_rate_periods where teacher_id = ${t.id}`
+    expect(vig).toEqual([{ desde: '1900-01-01', rate_cents: 8000 }])
+  })
+
+  it('cadastrada sem valor e com aula dada: mudar o valor no cadastro é recusado', async () => {
+    const [t] = await sql`insert into teachers (hourly_rate_cents) values (0) returning id`
+    const c = await createPrivateContract(sql, { teacherId: t.id as string })
+    await pastClass(c, D5())
+    await expect(sql`update teachers set hourly_rate_cents = 8000 where id = ${t.id}`).rejects.toThrow(
+      /crie uma vigência/,
+    )
     expect(await sql`select 1 from teacher_rate_periods where teacher_id = ${t.id}`).toHaveLength(0)
   })
 
@@ -218,5 +270,90 @@ describe('extrato fechado antes desta correção', () => {
 
     const seguinte = await statement(await generate(c.teacherId, D0(), D0()))
     expect(seguinte.adjustments_cents).toBe(10000)
+  })
+})
+
+describe('backfill da vigência pela história paga', () => {
+  /** Professora como antes desta migration: valor no cadastro, sem vigência. */
+  async function semVigencia(c: { teacherId: string }) {
+    await sql`delete from teacher_rate_periods where teacher_id = ${c.teacherId}`
+  }
+
+  async function fechadoAntigo(teacherId: string, ini: string, fim: string, horas: number, rate: number) {
+    await sql`
+      insert into teacher_statements
+        (teacher_id, period_start, period_end, audited_hours, rate_cents,
+         base_cents, adjustments_cents, manual_adjustments_cents, total_cents, status)
+      values (${teacherId}, ${ini}, ${fim}, ${horas}, ${rate},
+              ${horas * rate}, 0, 0, ${horas * rate}, 'closed')`
+  }
+
+  it('valor que mudou na ficha entre fechamentos: cada período fica com o valor que pagou', async () => {
+    const c = await createPrivateContract(sql)
+    await sql`update teachers set hourly_rate_cents = 12000 where id = ${c.teacherId}`
+    await semVigencia(c)
+    const [a1, a2, b1, b2] = [-25, -16, -15, -6].map(daysFromToday)
+    await pastClass(c, daysFromToday(-20))
+    await pastClass(c, daysFromToday(-10))
+    await fechadoAntigo(c.teacherId, a1, a2, 1, 8000)
+    await fechadoAntigo(c.teacherId, b1, b2, 1, 9000)
+
+    const [{ n }] = await sql`select public._backfill_initial_rate_periods(${c.teacherId}) as n`
+    expect(n).toBe(3)
+    const vig = await sql`
+      select valid_from::text as desde, rate_cents from teacher_rate_periods
+      where teacher_id = ${c.teacherId} order by valid_from`
+    expect(vig).toEqual([
+      { desde: '1900-01-01', rate_cents: 8000 },
+      { desde: b1, rate_cents: 9000 },
+      { desde: daysFromToday(-5), rate_cents: 12000 },
+    ])
+
+    await pastClass(c, D1())
+    const seguinte = await statement(await generate(c.teacherId, daysFromToday(-5), D1()))
+    expect(seguinte.adjustments_cents).toBe(0)
+    expect(seguinte.base_cents).toBe(12000)
+  })
+
+  it('extrato fechado pago e cadastro zerado depois: o backfill para em vez de descontar tudo', async () => {
+    const c = await createPrivateContract(sql)
+    await sql`update teachers set hourly_rate_cents = 0 where id = ${c.teacherId}`
+    await semVigencia(c)
+    await pastClass(c, D10())
+    await fechadoAntigo(c.teacherId, D10(), D1(), 1, 10000)
+    await expect(sql`select public._backfill_initial_rate_periods(${c.teacherId})`).rejects.toThrow(
+      /cadastro está sem valor/,
+    )
+  })
+})
+
+describe('pagamento em dobro que a regra antiga já lançou', () => {
+  it('volta uma vez, como ajuste de sinal contrário', async () => {
+    const c = await createPrivateContract(sql)
+    await pastClass(c, D10())
+    await pastClass(c, D5())
+    const [a1, a2] = [D10(), D1()]
+    // fechado no formato antigo: pagou as 2 aulas, base do rascunho com 1
+    const [ant] = await sql`
+      insert into teacher_statements
+        (teacher_id, period_start, period_end, audited_hours, rate_cents,
+         base_cents, adjustments_cents, manual_adjustments_cents, total_cents, status)
+      values (${c.teacherId}, ${a1}, ${a2}, 2, 10000, 10000, 0, 0, 20000, 'closed')
+      returning id`
+    // e o período seguinte, fechado pela regra antiga, já pagou a aula de novo
+    const [seg] = await sql`
+      insert into teacher_statements
+        (teacher_id, period_start, period_end, audited_hours, rate_cents,
+         base_cents, adjustments_cents, manual_adjustments_cents, total_cents, status)
+      values (${c.teacherId}, ${D0()}, ${D0()}, 0, 10000, 0, 10000, 0, 10000, 'draft')
+      returning id`
+    await sql`
+      insert into statement_retro_adjustments (divergent_statement_id, applied_in_statement_id, delta_cents)
+      values (${ant.id}, ${seg.id}, 10000)`
+    await sql`update teacher_statements set status = 'closed' where id = ${seg.id}`
+
+    const D2 = daysFromToday(1)
+    const proximo = await statement(await generate(c.teacherId, D2, D2))
+    expect(proximo.adjustments_cents).toBe(-10000)
   })
 })
