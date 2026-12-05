@@ -1,6 +1,6 @@
 ---
 name: revisao-de-risco
-description: Revisão obrigatória antes do merge, feita por um agente novo sem o contexto da sessão. Use em toda PR que toca dinheiro, ledger, fuso, RLS, migration ou envio; que mexe em trava (CI, scanner, hooks, permissão de agente, configuração ou remoção de teste); ou que muda texto de regra, como definido em .claude/rules/mudanca-de-risco.md (Leis, CLAUDE.md, AGENTS.md, regras, ADR de regra). Use também depois de corrigir um achado dela.
+description: Revisão obrigatória antes do merge, feita por um agente novo sem o contexto da sessão. Use em toda PR que toca dinheiro, ledger, fuso, RLS, migration ou envio; que mexe em trava (CI, scanner, hooks, permissão de agente, container, configuração ou remoção de teste); ou que muda texto de regra (Leis, CLAUDE.md, AGENTS.md, regras, ADR de regra). Lista completa em .claude/rules/mudanca-de-risco.md. Use também depois de corrigir um achado dela.
 ---
 
 # Revisão de risco
@@ -39,9 +39,8 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
 
 ## 3. Depois da resposta
 
-- Confira cada achado contra o código. Crítico ou Aviso: corrija (com teste, quando há código) ou refute com o
-  `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR. Só Crítico e Aviso
-  contam como achado em aberto; Nota não segura o merge.
+- Confira cada achado contra o código, Nota inclusive: corrija (com teste, quando há código) ou refute com o
+  `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
 - **Regra afrouxada só fecha de três jeitos**: a regra volta; o achado é refutado com a linha que prova que ela
   continua valendo; ou, **só para texto de regra**, o dono decidiu **aquele** afrouxamento em chat, e a PR diz a data, o
   que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Qualquer outro
@@ -56,7 +55,7 @@ os três valem para ela inteiros na versão da `main` (`git show origin/main:<ar
 Na "Conferência", uma linha por leitura:
 
 ```
-Revisão de risco por agente novo: head <commit lido>, N Críticos e Avisos (corrigidos, refutados, decididos pelo dono, em issue, em aberto), T Notas
+Revisão de risco por agente novo: head <commit lido>, N achados, M corrigidos, K refutados, D decididos pelo dono, I em issue, A em aberto
 ```
 
 Cole também o pedido usado, sem o diff, num bloco recolhido (`<details>`). Sem commit, pedido e contagem, vale como "não
