@@ -20,6 +20,26 @@ describe('andamento no início da sessão', () => {
     expect(texto).toContain('Onde estamos\nFase 4')
   })
 
+  it('corte de título e de texto longo não deixa metade de um emoji', async () => {
+    const emoji = '\u{1F600}'
+    const texto = (
+      await andamento(
+        buscador({ title: 'a'.repeat(119) + emoji + 'b', body: 'c'.repeat(5999) + emoji + 'd'.repeat(10) }, [
+          { number: 1, title: 'x'.repeat(119) + emoji + 'y', isDraft: false, isCrossRepository: false },
+        ]),
+      )
+    ).join('\n')
+    expect(texto).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+    expect(texto).toContain('(cortado; texto inteiro na issue)')
+  })
+
+  it('texto no limite, contado por caractere, não leva o aviso de cortado', async () => {
+    const body = '\u{1F600}'.repeat(5990)
+    const texto = (await andamento(buscador({ title: 'a', body }, []))).join('\n')
+    expect(texto).toContain(body)
+    expect(texto).not.toContain('cortado')
+  })
+
   it('título de PR de fora não entra no contexto da sessão', async () => {
     const texto = (
       await andamento(

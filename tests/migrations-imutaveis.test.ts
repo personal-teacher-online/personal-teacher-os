@@ -116,19 +116,55 @@ describe('migration que já está na main não muda', () => {
 
   it('a CI chama a checagem dentro do job obrigatório, em PR e na fila de merge', () => {
     const ci = readFileSync(path.join(RAIZ, '.github', 'workflows', 'ci.yml'), 'utf8')
-    const obrigatorio = ci.slice(ci.indexOf('\n  verificar:'), ci.indexOf('\n  vazamento:'))
-    expect(obrigatorio).toContain('name: tsc + lint + suíte')
-    const passo = obrigatorio.split(/\n {6}- /).find((p) => p.includes('migrations-imutaveis.mjs'))
-    expect(passo, 'o passo saiu do job obrigatório').toBeDefined()
-    expect(passo).toContain("\n        if: github.event_name != 'push'\n")
-    expect(passo).toContain(
-      "BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}\n",
-    )
-    expect(passo).toContain('\n        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"\n')
-    expect(passo).not.toMatch(/continue-on-error|shell:|working-directory:/)
-    expect(ci.slice(0, ci.indexOf('\njobs:')), '`defaults` no workflow muda o passo').not.toMatch(/^['"]?defaults['"]?\s*:/m)
-    const cabecalho = obrigatorio.slice(0, obrigatorio.indexOf('\n    steps:'))
-    // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
-    expect(cabecalho).not.toMatch(/^ {4}['"]?(if|continue-on-error|needs|defaults)['"]?\s*:/m)
+    expect(desviosDaChamada(ci)).toEqual([])
+  })
+
+  it('a conferência do ci.yml acusa os jeitos conhecidos de neutralizar o passo', () => {
+    const ci = readFileSync(path.join(RAIZ, '.github', 'workflows', 'ci.yml'), 'utf8')
+    const job = '\n  verificar:\n'
+    const casos = [
+      ci.replace('node .github/scripts/migrations-imutaveis.mjs "$BASE"', 'true'),
+      ci.replace(job, `${job}    if: false\n`),
+      ci.replace(job, `${job}    "needs": [outro]\n`),
+      ci.replace('\n  vazamento:', '\n    continue-on-error: true\n\n  vazamento:'),
+      `${ci}\ndefaults:\n  run:\n    working-directory: falso\n`,
+      ci.replace('\njobs:', '\nenv:\n  NODE_OPTIONS: --require ./falso.js\n\njobs:'),
+      ci.replace("        if: github.event_name != 'push'\n", "        if: github.event_name != 'push'\n        shell: sh\n"),
+      ci.replace('          BASE: ', '          OUTRA: x\n          BASE: '),
+    ]
+    for (const caso of casos) expect(desviosDaChamada(caso)).not.toEqual([])
   })
 })
+
+/**
+ * O que, no ci.yml, faria o passo da Lei 7 deixar de barrar. Lombada contra descuido: a PR pode reescrever
+ * este teste junto (fica com a revisão de risco e com a issue de levar a checagem para fora da PR).
+ */
+function desviosDaChamada(ci: string): string[] {
+  const desvios: string[] = []
+  // `defaults` em qualquer ponto do workflow muda o shell ou a pasta de todos os passos.
+  if (/^['"]?defaults['"]?\s*:/m.test(ci)) desvios.push('defaults no workflow')
+  // NODE_OPTIONS só para memória (o tsc usa); `--require` ou `--import` trocariam o que o node roda.
+  for (const linha of ci.match(/^.*NODE_OPTIONS.*$/gm) ?? []) {
+    if (!/^\s+NODE_OPTIONS: --max-old-space-size=\d+$/.test(linha)) desvios.push(`NODE_OPTIONS: ${linha.trim()}`)
+  }
+  const inicio = ci.indexOf('\n  verificar:')
+  if (inicio < 0) return [...desvios, 'job verificar sumiu']
+  const resto = ci.slice(inicio + 1)
+  const fim = resto.slice(1).search(/\n {2}['"]?[\w-]+['"]?\s*:/)
+  const job = fim < 0 ? resto : resto.slice(0, fim + 1)
+  if (!job.includes('name: tsc + lint + suíte')) desvios.push('o job não é o obrigatório')
+  // `needs` com um job pulado deixa este pulado, e check obrigatório pulado conta como aprovado.
+  for (const m of job.matchAll(/^ {4}['"]?(if|continue-on-error|needs|defaults)['"]?\s*:/gm)) desvios.push(`job: ${m[1]}`)
+  const passo = job.split(/\n {6}- /).find((p) => p.includes('migrations-imutaveis.mjs'))
+  if (!passo) return [...desvios, 'o passo saiu do job obrigatório']
+  const esperado = [
+    "        if: github.event_name != 'push'",
+    '        env:',
+    "          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'origin/main' }}",
+    '        run: node .github/scripts/migrations-imutaveis.mjs "$BASE"',
+  ]
+  const linhas = passo.split('\n').slice(1).filter((l) => l.trim() && !l.trim().startsWith('#'))
+  if (linhas.join('\n') !== esperado.join('\n')) desvios.push('o passo não é exatamente o esperado')
+  return desvios
+}
