@@ -28,11 +28,14 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
   negócio fora do banco; RLS e permissão; migration editada, destrutiva ou fora de ordem, função nova sem `REVOKE`;
   webhook não idempotente e envio em dobro; mutação sem `audit_log`; dinheiro fora de centavos.
 - **Tela**: texto em inglês ou erro cru.
-- **Regra afrouxada** (sempre Crítico), quando a PR toca trava ou texto de regra: permissão de agente ampliada (`allow`
-  novo, `ask` ou `deny` removido); lei, trava ou regra removida ou amolecida; CI enfraquecida (job ou passo removido,
+- **Regra afrouxada** (sempre Crítico), em toda PR que passa por aqui: trava do banco removida ou amolecida (constraint,
+  trigger, policy, função); permissão de agente ampliada (`allow` novo, `ask` ou `deny` removido); lei, trava ou regra removida ou amolecida; CI enfraquecida (job ou passo removido,
   `continue-on-error`, teste pulado, `if` que desvia); mudança em como o `ci.yml` chama o scanner; hook desligado;
   scanner com regra a menos ou exceção nova; script de teste ou de lint que roda menos; `TZ=UTC` tirado da CI ou do
   container; usuário não-root ou cabeçalho de segurança removido.
+
+Se a PR muda esta skill ou `.claude/rules/mudanca-de-risco.md`, valem para ela o foco, os gatilhos e o fechamento de
+achado da versão da `main`.
 
 ## 3. Depois da resposta
 
@@ -41,7 +44,7 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
 - **Regra afrouxada só fecha de três jeitos**: a regra volta; o achado é refutado com a linha que prova que ela
   continua valendo; ou, **só para texto de regra**, o dono decidiu **aquele** afrouxamento em chat, e a PR diz a data, o
   que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue. Qualquer outro
-  afrouxamento (permissão, CI, hook, scanner, teste, container, cabeçalho) fica em aberto: o merge é do dono, na tela do
+  afrouxamento (banco, permissão, CI, hook, scanner, teste, container, cabeçalho) fica em aberto: o merge é do dono, na tela do
   GitHub.
 - **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado
   (`git diff <revisado>..HEAD`). Mande junto os achados anteriores, sem a sua conclusão.

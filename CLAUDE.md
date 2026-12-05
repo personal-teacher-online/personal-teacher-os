@@ -53,7 +53,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 ## Como se trabalha
 
 1. **O dono aprova o plano antes do primeiro arquivo** (o que muda e o critério de pronto). Dinheiro, ledger, RLS,
-   fuso, migration, pacote novo, `.env*` e o que o pedido não cobre em trava, regra,
+   fuso, migration (e seed), pacote novo, `.env*` e o que o pedido não cobre em trava, regra,
    `Design.md` ou runbook: pare e mostre antes.
 2. **Dúvida, contradição ou conflito com Lei ou com a Stack: pare e pergunte.** Não invente requisito, não degrade em silêncio, não
    afrouxe teste: se o teste achou um bug, o bug é o problema.
@@ -63,7 +63,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
    primeiro commit; exceção é do dono. Pesquisa e documentação podem correr ao lado.
 5. **`main` só por PR com CI verde e fila de merge**; `--no-verify`, `--force` e push direto não existem. A sessão liga
    o merge, depois da conferência, e acompanha até entrar; antes de qualquer push com ele ligado, ela o desarma, porque
-   o GitHub não faz isso sozinho. PR com comentário ou review do dono só entra com ordem dele. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
+   o GitHub não faz isso sozinho. PR com comentário ou review do dono só entra com ordem dele; agente não comenta em PR. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
 6. **Mudança de risco, de trava ou de regra passa antes pela skill `revisao-de-risco`**
    (`.claude/rules/mudanca-de-risco.md`).
 7. **Deploy é manual**, pelo runbook: merge não publica. Com migration, dinheiro, ledger, RLS ou fuso, antes roda o
