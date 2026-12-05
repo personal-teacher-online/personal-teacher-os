@@ -25,7 +25,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 - **Tema central**: auditabilidade. Os alunos vivem em fusos com DST diferente (Brasil, EUA, Portugal); erro de fuso,
   de saldo ou de vaga é erro de dinheiro e de confiança.
 
-## Stack (fixa; mudar pede decisão do dono e ADR novo)
+## Stack (fixa: não sugerir alternativas; mudar pede decisão do dono e ADR novo)
 
 - **App**: Next.js App Router, TypeScript `strict`, Tailwind v4 + shadcn/ui, Luxon, Vitest; rotas por papel.
 - **Banco e servidor**: Supabase self-hosted em VPS via Coolify, Cloudflare na frente. Portal com p75 acima de 2,5 s
@@ -36,7 +36,8 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
   `/api/jobs/*` (ADR-015), e o aviso de aula cancelada pela admin sai logo depois da
   resposta (ADR-045; outro caso é pergunta ao dono e ADR próprio). `worker/` roda por comando ou tarefa agendada. **Proibido** Redis, BullMQ,
   Trigger.dev, Inngest, Kafka ou similar.
-- **Arquivos** (antiga Lei 10): Google Drive, sem Supabase Storage (ADR-021, ADR-023). Vídeo do curso: Hotmart.
+- **Arquivos** (antiga Lei 10): Google Drive, sem Supabase Storage (ADR-021, ADR-023). Vídeo do curso:
+  Hotmart; não construir área de vídeo própria.
 - **Imagem de marca** (antiga Lei 11): fundo por IA só pelo Higgsfield (decisão do dono, 04/12/2026; o código dos posts
   ainda aceita outros provedores, não o troque sem pedido); texto e logo **nunca** por IA, sempre compostos por
   código. **Foto de aula**: Gemini (ADR-023), com a exceção da palavra curta ditada no prompt,
@@ -44,8 +45,8 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 - **WhatsApp**: API oficial da Meta (ADR-038). **E-mail**: Resend.
 - **Google**: Agenda pela conta de cada professora (ADR-017); Drive e Slides por service account, sempre em cópia:
   nunca tocar o template primário (ADR-020).
-- **Pagamento**: Asaas. **Assinatura**: Autentique (ADR-029). **Curso**: Hotmart Club API (consulta diária + webhook).
-- **IA de texto**: Claude API com Structured Outputs (rascunho de aula usa JSON guiado, ADR-020); prompt e modelo versionados em tabela e no repositório.
+- **Pagamento**: Asaas, desligado por regra até o dono religar ("integração desligada" não é defeito). **Assinatura**: Autentique (ADR-029). **Curso**: Hotmart Club API (consulta diária + webhook).
+- **IA de texto**: Claude API com Structured Outputs (rascunho de aula usa JSON guiado, ADR-020); transcrição pela OpenAI e pesquisa de conteúdo pelo Gemini; prompt e modelo versionados em tabela e no repositório.
 - **MCP do app**: ferramentas em lista fechada, usuário Postgres limitado. **Proibido** SQL arbitrário ou o MCP da
   Supabase com `service_role` em produção.
 
@@ -58,17 +59,18 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
    afrouxe teste: se o teste achou um bug, o bug é o problema.
 3. **Mudança de comportamento sai com teste** que falha sem ela. Desvio de blueprint ou de decisão sai com ADR.
 4. **Uma frente de código por vez**: uma PR aberta que mude algo além de documentação (migration, CI, prompt e texto
-   de regra contam). Confira com `gh pr list` antes de começar; exceção é do dono. Pesquisa e documentação podem correr ao lado.
+   de regra contam). Antes de começar, confira `gh pr list` e `git worktree list`, e abra a PR em rascunho
+   no primeiro commit; exceção é do dono. Pesquisa e documentação podem correr ao lado.
 5. **`main` só por PR com CI verde e fila de merge**; `--no-verify`, `--force` e push direto não existem. A sessão liga
    o merge, depois da conferência, e acompanha até entrar; antes de qualquer push com ele ligado, ela o desarma, porque
-   o GitHub não faz isso sozinho. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
+   o GitHub não faz isso sozinho. PR com comentário ou review do dono só entra com ordem dele. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
 6. **Mudança de risco, de trava ou de regra passa antes pela skill `revisao-de-risco`**
    (`.claude/rules/mudanca-de-risco.md`).
 7. **Deploy é manual**, pelo runbook: merge não publica. Com migration, dinheiro, ledger, RLS ou fuso, antes roda o
    `/code-review xhigh` embutido (não o do plugin) sobre produção → `main`, e o dono vê o veredito: sem veredito, sem deploy (ADR-040).
 8. **Repositório público**: cada push sai na hora, e dado real nunca entra (`.claude/rules/dados-de-teste.md`).
-9. **Português** na tela, nos erros, em commits (`tipo: descricao`, sem acento), issues e PRs. Erro cru do banco e
-   código interno não aparecem para o usuário.
+9. **Português** na tela, nos erros, em commits (`tipo: descricao`, sem acento), issues e PRs. Erro cru do banco, nome
+   de exceção e código interno não aparecem para o usuário.
 
 ## Comandos
 

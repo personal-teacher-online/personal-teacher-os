@@ -20,7 +20,7 @@ Pré-requisitos: Node 22+, Docker Desktop e um `.env.local` (chaves listadas em
 ```bash
 npm ci && npx playwright install chromium
 npx supabase start
-npx supabase db reset      # espere ~60 s antes de testar
+npx supabase db reset      # espere ~60 s antes de testar; leia antes .claude/rules/bancada.md
 npm run prompts:publish    # o reset apaga os prompts publicados
 npm test                   # uma rodada por reset
 npm run dev

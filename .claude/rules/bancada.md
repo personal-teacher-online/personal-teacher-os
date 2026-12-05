@@ -9,10 +9,11 @@ paths:
 
 A bancada (Supabase em 54321/54322) é uma só para todas as worktrees: `db reset` apaga o que outra sessão estiver
 usando nela, e duas suítes ao mesmo tempo se derrubam. `supabase stop` derruba o banco
-de todas. Antes de `supabase start`, `stop` ou `db reset`, de `npm run e2e:bancada` (que reseta por dentro) e da suíte,
+de todas. Antes de `supabase start`, `stop` ou `db reset`, de `npm run e2e:bancada` (que reseta por dentro), da bancada visual e da suíte,
 veja se há processo deste projeto rodando:
 
-- Mac: `pgrep -fl 'supabase|vitest|worker/|scripts/|standalone|next'`
+- Mac: `pgrep -fl 'supabase|vitest|worker/|scripts/preview|standalone|next (dev|build|start)'`; em caso de dúvida,
+  `lsof -a -p <pid> -d cwd` diz de que pasta é
 - Windows: `Get-CimInstance Win32_Process -Filter "name='node.exe'" | Select-Object CommandLine`
 
 Havendo, não rode: fique no teste focado e deixe a suíte para a CI. Dado que
@@ -33,7 +34,7 @@ outra sessão deixou montado não aparece aqui: se souber de uma usando a bancad
 - Print de gate nunca depois da suíte, que grava fixtures `pauta:` no mesmo banco. Ordem: reset, seed, corrida real,
   prints e só então a suíte.
 - **Bancada visual** (`output: standalone`: `next start` não serve os estáticos e `next dev` estoura o heap): matar o
-  servidor velho na porta 3000, `next build`, copiar `.next/static` e `public/` para `.next/standalone/` e rodar
+  servidor velho da sua worktree na porta 3000 (o de outra pasta é de outra sessão), `next build`, copiar `.next/static` e `public/` para `.next/standalone/` e rodar
   `node --env-file=.env.local .next/standalone/server.js`.
 
 **Migration**
@@ -43,7 +44,8 @@ outra sessão deixou montado não aparece aqui: se souber de uma usando a bancad
   quem vigia é `tests/acl-higiene.test.ts`. O padrão do Postgres até se muda sem superusuário
   (`ALTER DEFAULT PRIVILEGES FOR ROLE ... REVOKE`, só na forma global, sem `IN SCHEMA`), mas a casa não usa: pegaria
   também as funções futuras de extensão (`20260804000200_higiene_acl_anon.sql`, item 4).
-- Teste de ACL de função no banco local é falso-verde (o privilégio padrão que abre só existe em produção): sondar lá.
+- O teste local pega a abertura para `PUBLIC`, mas não o grant nominal (a `anon`, por exemplo) que o privilégio padrão dá
+  só em produção: esse se sonda lá.
 - Migrations com nome anonimizado (ADR-039) diferem, por decisão, do que produção aplicou, e nenhuma ferramenta acusa.
   No `db reset` o backfill de uma delas não acha linha, e o fuso da professora vem do seed. Lista no ADR.
 

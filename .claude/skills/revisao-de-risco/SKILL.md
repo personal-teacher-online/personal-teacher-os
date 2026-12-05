@@ -43,12 +43,12 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
 - **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado:
   `git fetch origin` e `git log -p --diff-merges=remerge HEAD --not <revisado> origin/main` (deixa de fora só o que já
   está na `main` e mostra conflito resolvido à mão). Mande junto os achados anteriores, sem a sua conclusão. Merge limpo da
-  `main` dá saída vazia: registre "merge limpo" com o commit novo e, se a PR tem migration, confira que ela continua com
+  `main` mostra só o cabeçalho, sem diff: registre "merge limpo" com o commit novo e, se a PR tem migration, confira que ela continua com
   o último timestamp. Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
 
 ## 4. A prova na PR
 
 Na "Conferência": `Revisão de risco por agente novo: head <commit revisado>, N achados, M corrigidos, K refutados`, e a
-linha de cada releitura. Cole também a frase de objetivo que foi no pedido e diga se o
-foco foi inteiro. Sem commit, pedido e contagem, vale como "não rodou". Regra, permissão, hook ou passo de CI que mudou
+linha de cada releitura. Cole também o pedido usado, sem o diff, num bloco recolhido
+(`<details>`). Sem commit, pedido e contagem, vale como "não rodou". Regra, permissão, hook ou passo de CI que mudou
 entra também no corpo da PR, numa linha em linguagem de negócio: é o que o dono lê.

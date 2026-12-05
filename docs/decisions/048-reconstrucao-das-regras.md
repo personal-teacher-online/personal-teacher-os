@@ -6,9 +6,9 @@
 
 O `CLAUDE.md` tinha 199 linhas longas, carregadas em toda sessão, com andamento já vencido, armadilhas de banco e
 decisões de stack que contradiziam os ADRs. O `AGENTS.md` guardava uma cópia antiga das Leis. A documentação do Claude
-Code pede arquivo curto, porque o longo custa contexto e é menos obedecido. Três regras existiam só por causa de
-trabalho em paralelo que quase não acontece mais (espera por "bancada livre", uma migration por vez, desarmar o merge a cada push), e
-nenhuma delas tinha trava automática. O Codex não volta.
+Code pede arquivo curto, porque o longo custa contexto e é menos obedecido. Duas regras existiam só por causa de
+trabalho em paralelo que quase não acontece mais (espera por "bancada livre" e uma migration por vez), sem trava
+automática. O Codex não volta.
 
 ## Decisão
 
@@ -19,7 +19,8 @@ nenhuma delas tinha trava automática. O Codex não volta.
    mudam, porque o código os cita. As antigas 5 (tarefas em segundo plano), 10 (arquivos no Drive) e 11 (texto fora da
    imagem de marca) continuam valendo como decisões de stack. A 5 passa a descrever o que roda (ADR-015 e ADR-045) e
    mantém a proibição de Redis e similares: nenhuma migration instala `pgmq` ou `pg_net`, e o código não os usa. A 2 passa a exigir trava nomeada
-   na conferência de saldo.
+   na conferência de saldo. Decisão nova do dono (04/12/2026): fundo de imagem de marca por IA só pelo Higgsfield; o
+   código dos posts ainda aceita outros provedores.
 3. **Uma frente de código por vez**: uma PR aberta que mude algo além de documentação; pesquisa e documentação podem correr ao lado. Saem a
    espera por "bancada livre" e a regra de uma migration por vez. A fila de merge fica, e todo push depois de ligar o
    merge continua desarmando.
