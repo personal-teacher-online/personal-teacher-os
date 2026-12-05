@@ -7,7 +7,8 @@
 O `CLAUDE.md` tinha 199 linhas longas, carregadas em toda sessão, com andamento já vencido, armadilhas de banco e
 decisões de stack que contradiziam os ADRs. O `AGENTS.md` guardava uma cópia antiga das Leis. A documentação do Claude
 Code pede arquivo curto, porque o longo custa contexto e é menos obedecido. Três regras existiam só por causa de
-trabalho em paralelo que quase não acontece mais, e duas delas não tinham trava automática. O Codex não volta.
+trabalho em paralelo que quase não acontece mais (bancada única, uma migration por vez, desarmar o merge a cada push), e
+as duas primeiras não tinham trava automática. O Codex não volta.
 
 ## Decisão
 
@@ -17,12 +18,13 @@ trabalho em paralelo que quase não acontece mais, e duas delas não tinham trav
 2. **Leis: de 11 para 8**, só no `AGENTS.md`, cada uma dizendo quem a trava ou que ainda não há trava. Os números não
    mudam, porque o código os cita. As antigas 5 (tarefas em segundo plano), 10 (arquivos no Drive) e 11 (texto fora da
    imagem de marca) continuam valendo como decisões de stack. A 5 passa a descrever o que roda (ADR-015 e ADR-045) e
-   mantém a proibição de Redis e similares: `pgmq` e `pg_net` nunca foram instalados. A 2 passa a exigir trava nomeada
+   mantém a proibição de Redis e similares: nenhuma migration instala `pgmq` ou `pg_net`, e o código não os usa. A 2 passa a exigir trava nomeada
    na conferência de saldo.
-3. **Uma frente de código por vez**: uma PR de código aberta; pesquisa e documentação podem correr ao lado. Saem a
+3. **Uma frente de código por vez**: uma PR aberta que mude algo além de documentação; pesquisa e documentação podem correr ao lado. Saem a
    espera por "bancada livre" e a regra de uma migration por vez. A fila de merge fica, e todo push depois de ligar o
    merge continua desarmando.
-4. **Revisão de risco** vira a skill `revisao-de-risco`, feita sempre por agente novo. Substitui o item 5 do ADR-043 e,
+4. **Revisão de risco** vira a skill `revisao-de-risco`, feita sempre por agente novo, que
+   também é o adversário dos slides e da frente de conteúdo no lugar do Codex. Substitui o item 5 do ADR-043 e,
    no ADR-047, a volta do Codex como revisor padrão.
 5. **Merge de mudança de regra** é ligado pela sessão, como nas outras PRs (ADR-046), depois da revisão sem achado em
    aberto. Substitui o trecho do ADR-047 que o reservava ao dono. Vale a partir da PR seguinte a esta.
@@ -32,12 +34,13 @@ trabalho em paralelo que quase não acontece mais, e duas delas não tinham trav
 - **Mudar uma regra não espera mais o clique do dono no GitHub.** O clique não funcionava como conferência (ADR-041).
   No lugar: o plano aprovado por ele antes, a revisão por agente novo, que trata regra afrouxada como Crítico, e a linha
   em linguagem de negócio na PR. Afrouxamento que ele não decidiu em chat não fecha o achado, e a sessão não liga o merge.
-- **Documento que não é regra (`Design.md`, runbook, ADR) muda sem revisão de risco.** O deploy continua com o portão do
-  ADR-040.
+- **As antigas Leis 5, 10 e 11 saem da lista das invioláveis.** Mudá-las pede ADR novo, que passa pela revisão de risco.
+- **Documento que não é regra (`Design.md`, runbook) muda sem revisão de risco.** O runbook mora no
+  repositório privado, fora também do portão de deploy: erro nele só aparece quando o dono ou a sessão o segue.
 - **Depois de uma correção, o revisor relê só o que mudou**, não a PR inteira. Commit revisado fora do histórico refaz a
   revisão completa.
-- **Duas sessões podem usar a bancada local ao mesmo tempo sem pedir licença.** No lugar: uma frente de código por vez,
-  o aviso na regra da bancada e a suíte oficial, que roda na CI.
+- **A sessão usa a bancada local sem esperar o dono dizer "bancada livre".** No lugar: uma frente de código por vez, a
+  conferência de que nada está rodando nela (`.claude/rules/bancada.md`) e a suíte oficial, que roda na CI.
 
 ## Consequência
 
@@ -46,5 +49,6 @@ trabalho em paralelo que quase não acontece mais, e duas delas não tinham trav
 - O label `dono-liberou`, o check "scanner protegido", a lista de comandos negados e os hooks não mudam.
 - O `AGENTS.md` passa a mostrar o que ainda não tem trava automática. A PR 2 (checks na CI) e a PR 3 (correções de
   código) fecham: migration editada, tabela sem RLS, fuso no servidor e no container, e lançamento direto de crédito de reposição.
+- Ficam para quem mexe na configuração: o plugin do Codex e a permissão `codex exec` no `.claude/settings.json`.
 - O texto do início da sessão (`.claude/hooks/session-start.mjs`) ainda fala em confirmar a bancada com o dono; fica
   para a PR 2, que já mexe nesse hook.

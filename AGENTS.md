@@ -23,7 +23,7 @@ quem a trava; "PR 2" e "PR 3" são as próximas etapas do ADR-048. Os números s
 6. **Webhook idempotente** (Asaas, Autentique, Hotmart, Meta e Resend; a rota da Evolution, até a retirada): payload cru em `jsonb` na `webhook_inbox`, uma linha por evento, resposta 200 rápida. *Trava:* `UNIQUE (source, event_id)`; a rapidez, sem trava automática.
 7. **Migration aplicada em ambiente compartilhado não se edita**: mudança é migration nova. *Trava:* sem trava automática ainda (PR 2).
 8. **Mutação crítica registra em `audit_log`** (ator, ação, entidade, diff, instante). *Trava:* trigger `audit_row_change` nas tabelas críticas; tabela nova, sem trava automática.
-9. **Dinheiro em centavos**: `int`, sufixo `_cents`, nunca float. *Trava:* o tipo das colunas e a conversão única `reaisParaCentavos`; coluna nova, só a revisão.
+9. **Dinheiro em centavos**: `int`, sufixo `_cents`, nunca float. *Trava:* o tipo das colunas; a conversão nos formulários é feita à mão em cada um, sem trava automática.
 
 ## Régua de legibilidade (do dono, 26/07 — "informação importante estava apagada")
 

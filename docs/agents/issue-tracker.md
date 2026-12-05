@@ -11,7 +11,8 @@ real. As formas aceitas estão em `.claude/rules/dados-de-teste.md`. Texto em po
 
 Toda issue que mexe numa Lei do `AGENTS.md` leva o label `risco:*` correspondente: `risco:dinheiro`,
 `risco:ledger`, `risco:fuso`, `risco:rls`, `risco:migration`, `risco:envio`. Uma frente de código por vez:
-uma PR de código aberta; pesquisa e documentação podem correr ao lado.
+uma PR aberta que mude algo além de documentação (migration, CI e prompt contam); pesquisa e documentação podem correr
+ao lado.
 
 Comentário em PR é do dono: agente registra no corpo da PR ou na issue.
 
@@ -72,7 +73,7 @@ ADR-046, que troca a de 09/11/2026). As regras:
    sem draft, `MERGEABLE`, zero comentário e zero review do dono (havendo algum, vale o item 3), e `headRefOid` igual ao `git rev-parse HEAD`
    da worktree; `gh pr checks <M>` rodando ou verde; a seção "Conferência" com veredito, inclusive a da
    skill `revisao-de-risco`, sem achado em aberto, quando `.claude/rules/mudanca-de-risco.md` a exige. Vale também para
-   mudança de regra (ADR-048). Faltou uma: dizer qual e não ligar.
+   mudança de regra, a partir da PR seguinte à que criou o ADR-048 (a dele é mesclada pelo dono). Faltou uma: dizer qual e não ligar.
 2. **Ligar amarrado ao commit**: `gh pr merge <M> --match-head-commit <os 40 caracteres do head, por extenso> --auto --squash`.
    Nunca variável de shell no lugar do SHA: ela não sobrevive entre chamadas, e a flag vazia liga o merge sem
    amarrar a commit nenhum, sem erro. Registrar no corpo da PR ou na issue a hora e o commit. O

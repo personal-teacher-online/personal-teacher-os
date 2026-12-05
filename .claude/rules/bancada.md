@@ -8,7 +8,14 @@ paths:
 # Bancada local: armadilhas medidas
 
 A bancada (Supabase em 54321/54322) é uma só para todas as worktrees: `db reset` apaga o que outra sessão estiver
-usando nela, e duas suítes ao mesmo tempo se derrubam. A suíte oficial de cada PR é a da CI.
+usando nela, e duas suítes ao mesmo tempo se derrubam. Antes de `db reset` ou da suíte, veja se há vitest, worker ou
+servidor do projeto rodando:
+
+- Mac: `pgrep -fl 'vitest|worker/|standalone|next'`
+- Windows: `Get-CimInstance Win32_Process -Filter "name='node.exe'" | Select-Object CommandLine`
+
+Havendo, não rode: fique no teste focado e deixe a suíte para a CI. O aviso do início da sessão que manda confirmar com o
+dono é anterior ao ADR-048; vale esta conferência.
 
 **Reset e suíte**
 - Depois de `npx supabase db reset`, espere uns 60 s: os containers ainda reiniciam e a suíte chove falha falsa.

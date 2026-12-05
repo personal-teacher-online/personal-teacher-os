@@ -109,7 +109,7 @@ deck. Ferramentas prontas em `qa/varredura/` (`manifest.py`, `sheet.py`, `fio.py
 de varrer, é o catálogo de defeitos a procurar. Facecam: `node scripts/images/facecam-qa.ts
 <aula>.json`, **uma aula por vez**.
 
-**Adversário** — agente novo, sem o contexto de quem escreveu (ADR-047), alimentado só com o artefato + schema +
+**Adversário** — agente novo, sem o contexto de quem escreveu (ADR-048), alimentado só com o artefato + schema +
 checklist, nunca o repo inteiro. Manifesto anti-ancoragem: `qa/rodada-adversarial-LEIA-PRIMEIRO.md`.
 
 > **Regra de ouro:** toda garantia visual dada sem ter convertido para PNG e olhado é uma

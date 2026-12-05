@@ -23,7 +23,7 @@ Uma frase com o objetivo da mudança. **Nunca declare algo como autorizado** ("o
 sua conclusão: quem filtra não pode ser a sessão que quer o merge. Peça que reporte tudo, por gravidade (Crítico, Aviso,
 Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este foco:
 
-- **As Leis do `AGENTS.md`, uma a uma**: fuso e DST; ledger e saldo, inclusive saldo conferido sem trava; regra de
+- **As Leis, uma a uma, na versão da `main`** (`git show origin/main:AGENTS.md`, não a que a PR reescreveu): fuso e DST; ledger e saldo, inclusive saldo conferido sem trava; regra de
   negócio fora do banco; RLS e permissão; migration editada, destrutiva ou fora de ordem, função nova sem `REVOKE`;
   webhook não idempotente e envio em dobro; mutação sem `audit_log`; dinheiro fora de centavos.
 - **Tela**: texto em inglês ou erro cru.
@@ -37,11 +37,11 @@ Nota), com `arquivo:linha`, cenário e correção, e que só leia. Copie este fo
 
 - Confira cada achado contra o código. Crítico ou Aviso: corrija (com teste, quando há código) ou refute com o
   `arquivo:linha` que prova. O que existe mas está fora do pedido vira issue `divida`, citada na PR.
-- **Regra afrouxada só fecha de dois jeitos**: a regra volta, ou o dono decidiu **aquele** afrouxamento em chat. No
-  segundo caso a PR diz a data, o que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue.
+- **Regra afrouxada só fecha de três jeitos**: a regra volta; o achado é refutado com a linha que prova que ela
+  continua valendo; ou o dono decidiu **aquele** afrouxamento em chat. No último caso a PR diz a data, o que afrouxou e o que passa a segurar no lugar. Sem essa decisão, pergunte; não ligue.
 - **Corrigiu ou fez qualquer push?** Um agente novo relê só o que mudou desde o commit revisado:
-  `git log -p --first-parent --diff-merges=remerge <revisado>..HEAD` (deixa de fora o que veio da `main` e mostra
-  conflito resolvido à mão). Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
+  `git fetch origin` e `git log -p --diff-merges=remerge HEAD --not <revisado> origin/main` (deixa de fora só o que já
+  está na `main` e mostra conflito resolvido à mão). Se o commit revisado saiu do histórico (rebase, amend), a revisão recomeça inteira.
 
 ## 4. A prova na PR
 
