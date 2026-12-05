@@ -14,8 +14,7 @@ defeito que as outras duas não veem.
 ## 1. Teste
 
 ```bash
-npm test                      # suíte inteira
-npx vitest run tests/slides-v2-layout.test.ts
+node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/slides-v2-layout.test.ts
 ```
 
 Os invariantes que travam o visual (`tests/slides-v2-layout.test.ts`):

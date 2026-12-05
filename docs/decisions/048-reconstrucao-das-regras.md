@@ -26,7 +26,7 @@ automática. O Codex não volta.
    merge continua desarmando.
 4. **Revisão de risco** vira a skill `revisao-de-risco`, feita sempre por agente novo, que
    também é o adversário dos slides e da frente de conteúdo no lugar do Codex. Substitui o item 5 do ADR-043 e,
-   no ADR-047, a volta do Codex como revisor padrão.
+   no ADR-047, a volta do Codex como revisor padrão, a releitura, o fechamento de achado e a linha da prova.
 5. **Merge de mudança de regra** é ligado pela sessão, como nas outras PRs (ADR-046), depois da revisão sem achado em
    aberto. Substitui o trecho do ADR-047 que o reservava ao dono. Vale a partir da PR seguinte a esta.
 

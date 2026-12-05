@@ -38,7 +38,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
   Trigger.dev, Inngest, Kafka ou similar.
 - **Arquivos** (antiga Lei 10): Google Drive, sem Supabase Storage (ADR-021, ADR-023). Vídeo do curso:
   Hotmart; não construir área de vídeo própria.
-- **Imagem de marca** (antiga Lei 11): fundo por IA só pelo Higgsfield (decisão do dono, 04/12/2026; o código dos posts
+- **Imagem de marca** (antiga Lei 11): fundo por IA só pelo Higgsfield, com o MCP dele só para exploração manual (decisão do dono, 04/12/2026; o código dos posts
   ainda aceita outros provedores, não o troque sem pedido); texto e logo **nunca** por IA, sempre compostos por
   código. **Foto de aula**: Gemini (ADR-023), com a exceção da palavra curta ditada no prompt,
   quando ela é o conteúdo da aula, conferida letra a letra; nunca marca, país, brasão ou texto inventado (ADR-026).

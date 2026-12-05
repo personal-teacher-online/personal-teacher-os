@@ -98,7 +98,7 @@ Direção de arte, prompts e economia da rodada: `references/fotos.md`.
 
 Nenhuma das três substitui as outras.
 
-**Teste** — `npm test`. Os invariantes de layout vivem em `tests/slides-v2-layout.test.ts`:
+**Teste** — o focado (`references/qa-visual.md`); a suíte inteira roda na CI. Os invariantes de layout vivem em `tests/slides-v2-layout.test.ts`:
 **0** (nenhuma caixa desenhada intersecta outra, modelando ordem de desenho), **0-bis**
 (nenhum texto excede o shape que o contém), **0-ter** (a marca/fio nunca risca a caixa do
 título), e o **agrupamento 2,5×** (o vão entre passos maior que o vão dentro do passo).

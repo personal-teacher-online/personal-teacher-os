@@ -96,7 +96,8 @@ um agente novo:
 | Diff final de `generate.ts` + rota do token | M2 (opcional) | superfície de segurança |
 
 Formato: colar artefato + invariantes + "ataque isto". Achados voltam para a sessão
-Claude corrigir; o dono arbitra divergências. Sem orquestração, sem outro subagente, sem
+Claude corrigir; o dono arbitra divergências. Sem orquestração, sem outro subagente (a
+`revisao-de-risco` continua valendo), sem
 cadeia automática. Papel invertido em relação ao fluxo antigo: Claude implementa
 (domina contexto, Leis e harness da casa), o agente novo ataca — cada um onde sua independência
 vale mais.
