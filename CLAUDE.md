@@ -46,7 +46,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
 - **Google**: Agenda pela conta de cada professora (ADR-017); Drive e Slides por service account, sempre em cópia:
   nunca tocar o template primário (ADR-020).
 - **Pagamento**: Asaas, desligado por regra até o dono religar ("integração desligada" não é defeito). **Assinatura**: Autentique (ADR-029). **Curso**: Hotmart Club API (consulta diária + webhook).
-- **IA de texto**: Claude API com Structured Outputs (rascunho de aula usa JSON guiado, ADR-020); transcrição de aula pela nativa do Meet (OpenAI só no `worker/` de auditoria) e pesquisa de conteúdo pelo Gemini; prompt e modelo versionados em tabela e no repositório.
+- **IA de texto**: Claude API com Structured Outputs (rascunho de aula usa JSON guiado, ADR-020); transcrição de aula pela nativa do Meet (OpenAI no `worker/` de auditoria) e pesquisa de conteúdo pelo Gemini (OpenAI de reserva); prompt e modelo versionados em tabela e no repositório.
 - **MCP do app**: ferramentas em lista fechada, usuário Postgres limitado. **Proibido** SQL arbitrário ou o MCP da
   Supabase com `service_role` em produção.
 
@@ -65,7 +65,7 @@ auditada), `student` (portal com autoagendamento), `sales` (leads).
    o merge, depois da conferência, e acompanha até entrar; antes de qualquer push com ele ligado, ela o desarma, porque
    o GitHub não faz isso sozinho. PR com comentário ou review do dono só entra com ordem dele; agente não comenta em PR. Condições: `docs/agents/issue-tracker.md`, "Como o trabalho fecha".
 6. **Mudança de risco, de trava ou de regra passa antes pela skill `revisao-de-risco`**
-   (`.claude/rules/mudanca-de-risco.md`).
+   (`.claude/rules/mudanca-de-risco.md`). PR que muda essa revisão segue a versão da `main`.
 7. **Deploy é manual**, pelo runbook: merge não publica. Com migration, dinheiro, ledger, RLS ou fuso, antes roda o
    `/code-review xhigh` embutido (não o do plugin) sobre produção → `main`, e o dono vê o veredito: sem veredito, sem deploy (ADR-040).
 8. **Repositório público**: cada push sai na hora, e dado real nunca entra (`.claude/rules/dados-de-teste.md`).
