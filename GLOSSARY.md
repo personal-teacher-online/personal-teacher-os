@@ -12,7 +12,8 @@ implementada: servem para planejar e para escrever a implementação, e não ent
 
 **Remarcação**:
 A mudança de uma aula para outro horário. Pedida pela aluna com o aviso mínimo do contrato, gasta uma unidade da
-alçada mensal ou, com a alçada esgotada, um crédito de reposição; pedida pela escola, não gasta nada.
+alçada mensal ou, com a alçada esgotada, um crédito de reposição; pedida pela escola ou dada como cortesia, não
+gasta nada.
 _Evitar_: reagendamento, troca de horário
 
 **Alçada mensal**:
@@ -29,7 +30,8 @@ Aula a que a aluna não veio sem ter remarcado nem cancelado a tempo. Conta como
 _Evitar_: aula perdida, ausência
 
 **Reposição**:
-Aula dada no lugar de outra que saiu da agenda sem novo horário escolhido na hora.
+Aula no lugar de outra cancelada pela escola, marcada depois pelo crédito de reposição. Com o ADR-051 (ainda não
+vale no app), também a aula no lugar de uma aula desmarcada, marcada no mesmo ato ou depois.
 _Evitar_: aula extra, compensação
 
 **Crédito de reposição**:
@@ -37,7 +39,8 @@ O registro, no ledger do contrato, de uma reposição que a aluna ainda pode mar
 _Evitar_: saldo de aulas, bônus
 
 **Cortesia**:
-Exceção que só a dona concede, com motivo, sem gastar alçada nem crédito de reposição.
+Exceção que só a dona concede, com motivo, sem gastar alçada nem crédito de reposição. Com o ADR-051 (ainda não
+vale no app), também a exceção ao prazo de reposição.
 _Evitar_: abono, exceção manual
 
 **Aula desmarcada** (ADR-051, ainda não vale no app):

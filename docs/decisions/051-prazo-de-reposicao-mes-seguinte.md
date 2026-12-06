@@ -2,7 +2,7 @@
 
 **Data:** 06/12/2026 · **Status:** aceita com o merge desta PR (decisão do dono em 06/12/2026, sobre as respostas da
 dona de 05/12/2026; registro em `docs/goals/respostas-dona-2026-12-05.md`, seção 6, repositório privado, que também
-guarda as respostas dele em chat citadas abaixo). **Ainda não implementada**: até a migration que a aplica entrar, o
+guarda as respostas dele em chat citadas abaixo, no commit `abbc050`). **Ainda não implementada**: até a migration que a aplica entrar, o
 banco segue o ADR-018 e a validade em dias.
 
 ## Contexto
@@ -36,11 +36,13 @@ A dona pediu validade de 30 dias (90 quando a falha é da escola). O dono pesou 
 
 ## Decisão
 
-Os itens que vêm das respostas do dono em chat trazem isso entre parênteses; os outros vêm do texto da seção 6.
+A origem de cada trecho vai entre parênteses quando não é o texto da seção 6: "dono, 06/12/2026" para as respostas
+dele em chat (registradas no mesmo arquivo, commit `abbc050` do repositório privado), e "leitura desta PR" para o
+que a sessão deduziu e o dono não decidiu em separado.
 
 1. **A aula desmarcada dentro da regra abre uma reposição** (dono, 06/12/2026). A aluna que desmarca com o aviso
    mínimo do contrato e dentro da alçada do mês fica com uma reposição em aberto. Ela pode marcar o novo horário na
-   hora ou depois. O horizonte de 14 dias para escolher o horário não muda. Isto revê o item 1 do ADR-018. Sem o
+   hora ou depois. O horizonte de 14 dias para escolher o horário não muda (leitura desta PR). Isto revê o item 1 do ADR-018. Sem o
    aviso mínimo, vale o ADR-018: a aula não é reposta. Com a alçada do mês esgotada, este ADR não muda o que o banco
    faz hoje (gasta um crédito de reposição, se houver); se esse desvio continua é pergunta do plano da implementação.
 2. **Prazo: a reposição acontece até o último dia do mês seguinte ao da aula original.** O mês conta pelo fuso do
@@ -56,8 +58,8 @@ Os itens que vêm das respostas do dono em chat trazem isso entre parênteses; o
    que está perto de vencer, e ela resolve caso a caso.
 5. **Alçada e teto.** A alçada continua a de cada contrato, com 4 por mês no contrato novo (dono, 06/12/2026). Ela
    é contada pelo mês da aula desmarcada; fazer a reposição que sobrou do mês anterior não entra na conta. No
-   máximo 8 reposições em aberto por contrato ao mesmo tempo: o teto barra pedido novo da aluna, nunca a reposição
-   causada pela escola. Os dois limites valem juntos.
+   máximo 8 reposições em aberto ao mesmo tempo. Que o teto é por contrato, que barra pedido novo da aluna e nunca a
+   reposição causada pela escola, e que os dois limites valem juntos é leitura desta PR.
 6. **Desmarcar a reposição não dá prazo novo.** O prazo conta sempre da aula original, e desmarcar a reposição gasta
    uma remarcação da alçada do mês em que ela estava marcada (é como o banco já conta). Exceção (dono, 06/12/2026):
    quando quem cancela a reposição é a escola, o prazo novo conta do mês da reposição cancelada.
@@ -68,8 +70,9 @@ Os itens que vêm das respostas do dono em chat trazem isso entre parênteses; o
    não ganha regra especial para eles.
 10. **Avisos à aluna**, no lugar dos de 30 e 15 dias: no dia 1º, um aviso só com as reposições cujo prazo cai
     naquele mês ("você tem X reposições para fazer até o fim deste mês"); e 7 dias antes do fim de cada prazo
-    ("faltam 7 dias e ainda há X reposições"). O dia 1º e o mês são os da zona do item 2. Quando algum prazo não é
-    o último dia do mês (fim previsto do contrato, pausa, reposição cancelada pela escola), o aviso diz a data.
+    ("faltam 7 dias e ainda há X reposições"). No último mês do contrato, os dois usam o fim previsto. Leitura
+    desta PR: o dia 1º e o mês são os da zona do item 2, e o aviso diz a data sempre que algum prazo não é o último
+    dia do mês (pausa, reposição cancelada pela escola).
 11. **Prazo e avisos são fixos.** Não viram campo da tela Ajustes nem do contrato: o contrato assinado promete a
     regra, e um campo editável não pode desmenti-lo.
 
@@ -153,4 +156,7 @@ Previsão para a implementação (Lei 3: a regra vive no Postgres). O plano dela
   - qual zona vale quando a aula original é avulsa, sem horário fixo, e quando o contrato tem horários em zonas
     diferentes;
   - o contrato de grupo, a reposição já marcada dentro de uma pausa e a remarcação pedida pela escola que levaria
-    a reposição para depois do prazo.
+    a reposição para depois do prazo;
+  - os avisos de contrato pausado no dia 1º, de prazo que muda depois do aviso e de aluna com dois contratos, e o
+    modelo de WhatsApp com várias datas;
+  - a confirmação dos trechos marcados "leitura desta PR".
