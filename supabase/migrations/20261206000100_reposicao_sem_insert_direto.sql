@@ -1,0 +1,18 @@
+-- PR 3 do ADR-048 (Lei 2): fecha o lançamento direto no crédito de reposição.
+--
+-- O grant amplo de 20260711000700_rls.sql (linha 291) e a policy
+-- makeup_ledger_admin_all deixavam um JWT admin dar INSERT em makeup_ledger pela
+-- API, por fora da trava nomeada do contrato (ADR-009) e das checagens de
+-- admin_makeup_adjust (motivo obrigatório, teto de 30, validade do crédito).
+-- Paridade com mentorship_credit_ledger (20260714000400, item 2).
+--
+-- Quem grava continua gravando: earn_makeup, spend_makeup, admin_makeup_adjust,
+-- _refund_for_credit_born_class, _reissue_credit, resume_contract e
+-- admin_end_contract são SECURITY DEFINER e rodam como dono da tabela. A policy
+-- admin_all fica, como na mentoria: sem o privilégio ela não abre escrita, e a
+-- leitura da admin segue por ela.
+--
+-- O privilégio padrão de produção dá grants que o banco local não mostra: depois
+-- do deploy, `has_table_privilege(r, 'makeup_ledger', 'insert')` tem de dar false
+-- para anon, authenticated e service_role.
+revoke insert on makeup_ledger from anon, authenticated, service_role;
