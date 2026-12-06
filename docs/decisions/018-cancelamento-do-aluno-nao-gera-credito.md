@@ -46,9 +46,10 @@ remarcação em série — dor real das professoras (itens 24/24-b do
   créditos do backlog e os earns por falha da escola seguem como estão.
 - Extrato/netting da professora inalterados (o caminho teacher-fault não
   mudou); suíte de statements re-rodada verde.
-- **Insumo jurídico**: a regra nova PRECISA constar das cláusulas que o
-  advogado vai redigir (gate ALUNOS) — remarcação como direito com franquia;
-  cancelamento sem reposição; crédito por falha da escola.
+- **Cláusulas do contrato**: a regra nova PRECISA constar das cláusulas do
+  contrato de aula particular — remarcação como direito com franquia;
+  cancelamento sem reposição; crédito por falha da escola. A exigência de
+  validação de fora que este ponto trazia saiu em 06/12/2026 (ADR-052).
 - Validade-90 ("causa aluno") deixa de ter caminho automático; permanece na
   ferramenta manual (coberta por teste de chamada direta).
 - **Achado colateral corrigido na mesma migration**: `create_slot` usava
