@@ -1,7 +1,7 @@
 # Personal Teacher OS
 
-Vocabulário da escola de inglês 1:1 que este sistema opera. Vale para tela, erro, teste, issue e PR: um conceito, um
-nome.
+Vocabulário da escola de inglês 1:1 que este sistema opera. Vale para texto novo de tela, erro, teste, issue e PR:
+um conceito, um nome. Os termos de reposição seguem o ADR-051, que o app ainda não implementa.
 
 ## Linguagem
 
@@ -9,14 +9,20 @@ nome.
 
 **Aula desmarcada**:
 Aula particular que a aluna tira da agenda com o aviso mínimo do contrato e dentro da alçada do mês.
-_Evitar_: falta, aula perdida, cancelamento
+_Evitar_: falta, aula perdida
+
+**Cancelamento**:
+Aula que sai da agenda fora da regra de remarcação. Pedido pela aluna, não é reposta; feito pela escola, abre uma
+reposição.
+_Evitar_: aula desmarcada, falta
 
 **Falta**:
-Aula a que a aluna não veio sem ter desmarcado a tempo. Conta como dada e não é reposta.
+Aula a que a aluna não veio sem ter desmarcado nem cancelado a tempo. Conta como dada e não é reposta.
 _Evitar_: aula perdida, ausência
 
 **Remarcação**:
-O ato de desmarcar uma aula ou uma reposição dentro da regra. Cada remarcação gasta uma unidade da alçada mensal.
+A troca de uma aula desmarcada por outra em novo horário, escolhido na hora ou depois. Cada remarcação gasta uma
+unidade da alçada mensal.
 _Evitar_: reagendamento, troca de horário
 
 **Alçada mensal**:

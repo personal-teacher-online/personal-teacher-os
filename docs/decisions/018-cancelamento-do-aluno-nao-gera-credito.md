@@ -3,7 +3,7 @@
 **Data:** 19/07/2026 · **Status:** aceito (ratificado pelo mantenedor em
 18/07/2026, Leva 0 do veredito adversarial); o item 1, para a aula desmarcada
 com aviso e dentro da alçada, e o piso de "hoje + 7" do item 2 foram revistos
-pelo ADR-050 (06/12/2026), que só vale no banco quando a migration dele entrar
+pelo ADR-051 (06/12/2026), que só vale no banco quando a migration dele entrar
 · **Migration:** `20260719000100_leva1_regra_cancelamento.sql`
 
 ## Contexto
