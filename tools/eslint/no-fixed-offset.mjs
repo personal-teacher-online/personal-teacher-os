@@ -11,9 +11,14 @@
 //     '2026-09-04 12:00-03', '…T12:00:00+05:30';
 //   · offset solto, para colar depois         →  '-03:00';
 //   · zona de offset fixo                     →  'UTC-3', 'utc-3', 'GMT-03:00', 'Etc/GMT+3';
-//   · SQL com zona numérica                   →  "at time zone '-03'", "AT TIME ZONE INTERVAL '-03:00'".
-// E, fora do texto: `zone:` com número (`{ zone: -180 }`, minutos do Luxon) e
-// `FixedOffsetZone` (importada ou por namespace).
+//   · SQL com zona fixa                       →  "at time zone '-03'", "AT TIME ZONE INTERVAL '-03:00'",
+//     "at time zone 'UTC-3'" (o Postgres INVERTE o sinal da forma POSIX), "'Etc/GMT+3'";
+//   · template que cola algo logo depois da hora  →  `${d}T12:00:00${BRT}` (num ISO,
+//     depois da hora só cabe offset ou 'Z').
+// E, fora do texto: número como zona do Luxon (`{ zone: -180 }`, `.setZone(-180)`,
+// `Settings.defaultZone = -180`) e `FixedOffsetZone` (importada, por namespace,
+// por colchete ou desestruturada).
+// São os padrões CONHECIDOS de fuso fixo; o que escapar deles fica com a revisão.
 // Cala: UTC ('Z', '+00:00'), zona IANA, faixa de horário ('08:00-09:00', sem o
 // "T" ou a data na frente), telefone e comentário.
 // Alcance: app, worker, scripts e MCP (`eslint.config.mjs`). SQL das migrations e
@@ -33,8 +38,12 @@ const DATA_HORA_COM_OFFSET = new RegExp(String.raw`(?:T|\d{4}-\d{2}-\d{2}[ T])${
 const OFFSET_SOLTO = /^[+-](?!00:?00$)(?:0\d|1[0-4]):?[0-5]\d$/
 /** Zona de offset fixo: o Luxon e o Postgres aceitam, a Lei 1 não. */
 const ZONA_FIXA = /^(?:(?:UTC|GMT)[+-](?!0+(?::?0+)?$)\d{1,2}(?::?\d{2})?|Etc\/GMT[+-](?!0+$)\d{1,2})$/i
-/** SQL dentro do TS: `AT TIME ZONE` com número no lugar da zona IANA. */
-const SQL_ZONA_NUMERICA = /\bat\s+time\s+zone\s+(?:interval\s+)?'?\s*[+-]?\d/i
+/** SQL dentro do TS: `AT TIME ZONE` com número, zona POSIX ou Etc/GMT no lugar
+ *  da zona IANA; o zero ('+00', 'UTC+0') é UTC e não conta. */
+const SQL_ZONA_FIXA =
+  /\bat\s+time\s+zone\s+(?:interval\s+)?'\s*(?:(?:utc|gmt|etc\/gmt)\s*)?[+-]?\s*(?!0+(?::?0+)?\s*')\d/i
+/** Fim de um trecho de template que termina na hora: o que vem colado depois é fuso. */
+const HORA_NO_FIM = /T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/
 
 const JUSTIFICATIVA = /fuso-ok:\s*\S/
 
@@ -45,7 +54,7 @@ function temOffsetFixo(texto) {
     DATA_HORA_COM_OFFSET.test(texto) ||
     OFFSET_SOLTO.test(t) ||
     ZONA_FIXA.test(t) ||
-    SQL_ZONA_NUMERICA.test(texto)
+    SQL_ZONA_FIXA.test(texto)
   )
 }
 
@@ -53,6 +62,12 @@ function temOffsetFixo(texto) {
 function ehNumero(node) {
   if (node.type === 'Literal') return typeof node.value === 'number'
   return node.type === 'UnaryExpression' && ['-', '+'].includes(node.operator) && ehNumero(node.argument)
+}
+
+/** Nome de uma propriedade acessada (`a.b` e `a['b']`). */
+function nomeDoMembro(node) {
+  if (!node.computed) return node.property.type === 'Identifier' ? node.property.name : null
+  return node.property.type === 'Literal' && typeof node.property.value === 'string' ? node.property.value : null
 }
 
 /** Nome da chave de uma propriedade (`zone` e `'zone'`). */
@@ -100,18 +115,40 @@ const noFixedOffset = {
       TemplateElement(node) {
         conferir(node, node.value.cooked)
       },
-      // `{ zone: -180 }`: o Luxon lê número como offset fixo em minutos
+      // `${d}T12:00:00${BRT}`: o que vem colado depois da hora é fuso
+      TemplateLiteral(node) {
+        node.quasis.forEach((q, i) => {
+          if (i < node.expressions.length && HORA_NO_FIM.test(q.value.cooked ?? '')) {
+            acusar(node.expressions[i], 'hora seguida de ${…}')
+          }
+        })
+      },
+      // `{ zone: -180 }`: o Luxon lê número como offset fixo em minutos;
+      // `const { FixedOffsetZone } = luxon`
       Property(node) {
-        if (nomeDaChave(node) === 'zone' && ehNumero(node.value)) acusar(node, 'zone: <número>')
+        const chave = nomeDaChave(node)
+        if (chave === 'zone' && ehNumero(node.value)) acusar(node, 'zone: <número>')
+        if (chave === 'FixedOffsetZone' && node.parent?.type === 'ObjectPattern') acusar(node, 'FixedOffsetZone')
+      },
+      // `.setZone(-180)`
+      CallExpression(node) {
+        const c = node.callee
+        if (c.type === 'MemberExpression' && nomeDoMembro(c) === 'setZone' && node.arguments[0] && ehNumero(node.arguments[0])) {
+          acusar(node, 'setZone(<número>)')
+        }
+      },
+      // `Settings.defaultZone = -180`
+      AssignmentExpression(node) {
+        if (node.left.type === 'MemberExpression' && nomeDoMembro(node.left) === 'defaultZone' && ehNumero(node.right)) {
+          acusar(node, 'defaultZone = <número>')
+        }
       },
       ImportSpecifier(node) {
         const nome = node.imported.type === 'Identifier' ? node.imported.name : node.imported.value
         if (nome === 'FixedOffsetZone') acusar(node, 'FixedOffsetZone')
       },
       MemberExpression(node) {
-        if (!node.computed && node.property.type === 'Identifier' && node.property.name === 'FixedOffsetZone') {
-          acusar(node, 'FixedOffsetZone')
-        }
+        if (nomeDoMembro(node) === 'FixedOffsetZone') acusar(node, 'FixedOffsetZone')
       },
     }
   },

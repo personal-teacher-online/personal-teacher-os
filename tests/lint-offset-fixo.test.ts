@@ -32,6 +32,15 @@ describe('ptos/no-fixed-offset', () => {
     ['FixedOffsetZone por namespace', `export const z = luxon.FixedOffsetZone.instance(-180)\n`],
     ['SQL com AT TIME ZONE numérico', "export const q = `select now() at time zone '-03'`\n"],
     ['SQL com AT TIME ZONE INTERVAL', `export const q = "select now() AT TIME ZONE INTERVAL '-03:00'"\n`],
+    // revisão de risco, leitura 2 (Aviso 3): a mesma família, por outros caminhos
+    ['offset colado por variável depois da hora', "const BRT = '-03'\nexport const f = (d) => `${d}T12:00:00${BRT}`\n"],
+    ['offset colado depois de hora sem segundos', 'export const f = (d, o) => `${d}T12:00${o}`\n'],
+    ['SQL com zona POSIX (sinal invertido no Postgres)', `export const q = "select now() at time zone 'UTC-3'"\n`],
+    ['SQL com Etc/GMT', `export const q = "select now() at time zone 'Etc/GMT+3'"\n`],
+    ['setZone com número', `export const x = DateTime.now().setZone(-180)\n`],
+    ['Settings.defaultZone com número', `Settings.defaultZone = -180\n`],
+    ['FixedOffsetZone desestruturada', `const { FixedOffsetZone } = luxon\nexport const z = FixedOffsetZone\n`],
+    ["FixedOffsetZone por colchete", `export const z = luxon['FixedOffsetZone']\n`],
   ]
 
   it.each(DEVE_ACUSAR)('acusa em arquivo de servidor: %s', (_nome, codigo) => {
@@ -55,6 +64,12 @@ describe('ptos/no-fixed-offset', () => {
     ['SQL com AT TIME ZONE de coluna', `export const q = 'select x at time zone iana_tz'\n`],
     ['zona por nome', `export const z = { zone: 'America/Sao_Paulo' }\n`],
     ['outra chave numérica', `export const z = { zoom: -180 }\n`],
+    // revisão de risco, leitura 2 (Nota 1): UTC escrito em número não é fuso fixo
+    ['SQL com AT TIME ZONE +00', `export const q = "select now() at time zone '+00'"\n`],
+    ['SQL com AT TIME ZONE UTC', `export const q = "select now() at time zone 'UTC'"\n`],
+    ['data e hora coladas por variável', 'export const f = (d, h) => `${d}T${h}:00`\n'],
+    ['setZone com nome', `export const x = DateTime.now().setZone('America/Sao_Paulo')\n`],
+    ['outra configuração numérica', `Settings.twoDigitCutoffYear = 60\n`],
     ['hora local sem offset', `export const h = '12:00:00'\n`],
     ['telefone fictício', `export const t = '(65) 90000-0000'\n`],
     ['comentário que cita o offset', `// o Asaas escreve em -03:00\nexport const x = 1\n`],
