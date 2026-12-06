@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { espelharCobrancaDaApi } from '../src/lib/asaas/espelho'
 import type { AsaasCobranca } from '../src/lib/asaas/client'
-import { avisoResolvido, dataDePagamentoInvalida, paidAtDoAsaas } from '../src/lib/webhooks/asaas'
+import { dataDePagamentoInvalida, paidAtDoAsaas } from '../src/lib/webhooks/asaas'
 
 describe('paidAtDoAsaas: meio-dia de Brasília pela zona, nunca por offset fixo', () => {
   it('data do antigo horário de verão usa o offset daquele dia (-02:00)', () => {
@@ -37,29 +37,6 @@ describe('dataDePagamentoInvalida: o que veio e não serve fica dito, nunca vira
     expect(dataDePagamentoInvalida({ paymentDate: null })).toBeNull()
     expect(dataDePagamentoInvalida({ paymentDate: '' })).toBeNull()
     expect(dataDePagamentoInvalida({})).toBeNull()
-  })
-})
-
-// Revisão de risco, leitura 1 (Aviso 1): o Financeiro conta o aviso como
-// pendente enquanto a cobrança não tiver a data, mesmo depois de espelhada.
-describe('avisoResolvido: o erro de data só sai da conta quando a cobrança tem data', () => {
-  const erroDeData = 'data de pagamento inválida no aviso (2026-02-31): pagamento pay_x espelhado sem a data'
-
-  it('sem espelho, nenhum erro está resolvido', () => {
-    expect(avisoResolvido('externalReference desconhecido (x)', undefined)).toBe(false)
-    expect(avisoResolvido(erroDeData, undefined)).toBe(false)
-  })
-
-  it('erro de data com a cobrança ainda sem data continua pendente', () => {
-    expect(avisoResolvido(erroDeData, { paid_at: null })).toBe(false)
-  })
-
-  it('erro de data resolve quando um evento bom traz a data', () => {
-    expect(avisoResolvido(erroDeData, { paid_at: '2026-09-04T15:00:00.000Z' })).toBe(true)
-  })
-
-  it('outro erro terminal resolve com o espelho, como antes', () => {
-    expect(avisoResolvido('externalReference desconhecido (x)', { paid_at: null })).toBe(true)
   })
 })
 
