@@ -30,7 +30,9 @@
 //                disable, uma vez aceso, esconde também o que importa.
 // ---------------------------------------------------------------------------
 
-const PROIBIDOS_LOCALE = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
+import noFixedOffset from './no-fixed-offset.mjs'
+
+const PROIBIDOS_LOCALE =new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
 
 /** Objetos globais por onde `Date`/`Intl` também são alcançáveis. */
 const GLOBAIS = new Set(['globalThis', 'window', 'self'])
@@ -165,8 +167,8 @@ const noClientTimezone = {
 
 /** Plugin local, consumido pelo eslint.config.mjs (flat config). */
 export const ptosPlugin = {
-  meta: { name: 'ptos', version: '2.0.0' },
-  rules: { 'no-client-timezone': noClientTimezone },
+  meta: { name: 'ptos', version: '2.1.0' },
+  rules: { 'no-client-timezone': noClientTimezone, 'no-fixed-offset': noFixedOffset },
 }
 
 export default noClientTimezone

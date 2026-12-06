@@ -22,6 +22,13 @@ const eslintConfig = defineConfig([
     plugins: { ptos: ptosPlugin },
     rules: { "ptos/no-client-timezone": "error" },
   },
+  // PR 3 do ADR-048 (Lei 1): horário com fuso fixo escrito em texto, em
+  // qualquer arquivo do app, do worker e dos scripts (cliente ou servidor).
+  {
+    files: ["src/**/*.{ts,tsx}", "worker/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx,mjs,js}"],
+    plugins: { ptos: ptosPlugin },
+    rules: { "ptos/no-fixed-offset": "error" },
+  },
 ]);
 
 export default eslintConfig;
