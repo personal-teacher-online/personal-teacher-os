@@ -6,9 +6,10 @@
 -- admin_makeup_adjust (motivo obrigatório, teto de 30, validade do crédito).
 -- Paridade com mentorship_credit_ledger (20260714000400, item 2).
 --
--- Quem grava continua gravando: earn_makeup, spend_makeup, admin_makeup_adjust,
+-- Quem grava continua gravando: earn_makeup, spend_makeup,
 -- _refund_for_credit_born_class, _reissue_credit, resume_contract e
--- admin_end_contract são SECURITY DEFINER e rodam como dono da tabela. A policy
+-- admin_end_contract são SECURITY DEFINER e rodam como dono da tabela; o
+-- admin_makeup_adjust (o "Ajustar" da tela) grava por earn_makeup e spend_makeup. A policy
 -- admin_all fica, como na mentoria: sem o privilégio ela não abre escrita, e a
 -- leitura da admin segue por ela.
 --

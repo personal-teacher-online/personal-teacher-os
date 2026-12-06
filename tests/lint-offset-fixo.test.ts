@@ -24,6 +24,14 @@ describe('ptos/no-fixed-offset', () => {
     ['zona fixa UTC-3', `export const z = { zone: 'UTC-3' }\n`],
     ['zona fixa GMT-03:00', `export const z = 'GMT-03:00'\n`],
     ['zona fixa Etc/GMT+3', `export const z = 'Etc/GMT+3'\n`],
+    // revisão de risco, leitura 1 (Aviso 4): os furos que o revisor provou
+    ['zona fixa em minúsculas', `export const z = { zone: 'utc-3' }\n`],
+    ['zona numérica (minutos)', `export const z = { zone: -180 }\n`],
+    ["zona numérica com a chave entre aspas", `export const z = { 'zone': 180 }\n`],
+    ['FixedOffsetZone importada', `import { FixedOffsetZone } from 'luxon'\nexport const z = FixedOffsetZone\n`],
+    ['FixedOffsetZone por namespace', `export const z = luxon.FixedOffsetZone.instance(-180)\n`],
+    ['SQL com AT TIME ZONE numérico', "export const q = `select now() at time zone '-03'`\n"],
+    ['SQL com AT TIME ZONE INTERVAL', `export const q = "select now() AT TIME ZONE INTERVAL '-03:00'"\n`],
   ]
 
   it.each(DEVE_ACUSAR)('acusa em arquivo de servidor: %s', (_nome, codigo) => {
@@ -43,6 +51,10 @@ describe('ptos/no-fixed-offset', () => {
     // achado na primeira rodada do lint: o dia 1 colado no mês não é fuso
     ['dia 1 colado no mês', 'export const inicio = (ym) => `${ym}-01`\n'],
     ['dia 1 solto', `export const dia = '-01'\n`],
+    ['SQL com AT TIME ZONE de zona IANA', `export const q = "select now() at time zone 'America/Cuiaba'"\n`],
+    ['SQL com AT TIME ZONE de coluna', `export const q = 'select x at time zone iana_tz'\n`],
+    ['zona por nome', `export const z = { zone: 'America/Sao_Paulo' }\n`],
+    ['outra chave numérica', `export const z = { zoom: -180 }\n`],
     ['hora local sem offset', `export const h = '12:00:00'\n`],
     ['telefone fictício', `export const t = '(65) 90000-0000'\n`],
     ['comentário que cita o offset', `// o Asaas escreve em -03:00\nexport const x = 1\n`],
@@ -58,10 +70,10 @@ describe('ptos/no-fixed-offset', () => {
   })
 })
 
-describe('ptos/no-fixed-offset está ligada no app, no worker e nos scripts', () => {
+describe('ptos/no-fixed-offset está ligada no app, no worker, nos scripts e no MCP', () => {
   const eslint = new ESLint({ cwd: process.cwd() })
 
-  it.each(['src/lib/webhooks/asaas.ts', 'src/app/page.tsx', 'worker/audit-pipeline.ts', 'scripts/preview-seed.ts'])(
+  it.each(['src/lib/webhooks/asaas.ts', 'src/app/page.tsx', 'worker/audit-pipeline.ts', 'scripts/preview-seed.ts', 'mcp/server.ts'])(
     '%s',
     async (arquivo) => {
       const config = await eslint.calculateConfigForFile(arquivo)
