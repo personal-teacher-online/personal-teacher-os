@@ -74,7 +74,22 @@ export function dataDePagamentoInvalida(p: ComDataDePagamento): string | null {
   if (d === null || d === undefined) return null
   return meioDiaDoAsaas(d) === null ? String(d).slice(0, 60) : null
 }
-const paidAtFrom = paidAtDoAsaas
+
+/** Começo do erro de data na inbox. O Financeiro reconhece o aviso por ele. */
+export const ERRO_DATA_DE_PAGAMENTO = 'data de pagamento inválida no aviso'
+
+/** Um aviso que terminou com erro já está resolvido? Precisa do espelho da
+ *  cobrança; o erro de data, também da data (um evento bom posterior a traz).
+ *  Sem isso, a cobrança paga sem data sumia da conta do Financeiro assim que
+ *  era espelhada. */
+export function avisoResolvido(
+  erro: string | null,
+  pagamento: { paid_at: string | null } | undefined,
+): boolean {
+  if (!pagamento) return false
+  if (erro?.startsWith(ERRO_DATA_DE_PAGAMENTO)) return pagamento.paid_at !== null
+  return true
+}
 
 interface AsaasEvent {
   id?: string
@@ -213,6 +228,26 @@ export async function handleAsaasWebhook(
       ? 'DELETED'
       : (p.status ?? evt.event.replace('PAYMENT_', ''))
 
+  // PR 3 do ADR-048 (decisão do dono, 06/12/2026): data de pagamento ilegível
+  // ou impossível não vira vazio calado. O espelho entra com status e valor (a
+  // cobrança paga não fica "em aberto"); a data é a que um evento anterior já
+  // gravou, se houver (a RPC grava o `p_paid_at` por cima, e a data estragada
+  // não pode apagar a boa); e o erro fica na inbox como TERMINAL: o Financeiro o
+  // conta até a cobrança ter data, sem reenvio infinito do Asaas.
+  const invalida = dataDePagamentoInvalida(p)
+  let paidAt = paidAtDoAsaas(p)
+  if (invalida !== null) {
+    const { data: atual, error: atualErr } = await admin
+      .from('payments')
+      .select('paid_at')
+      .eq('asaas_payment_id', p.id)
+      .maybeSingle()
+    if (atualErr) {
+      return finish(`leitura do espelho falhou: ${atualErr.message}`, { retryavel: true })
+    }
+    paidAt = (atual?.paid_at as string | null | undefined) ?? null
+  }
+
   const { error: payErr } = await admin.rpc('espelhar_pagamento', {
     p_asaas_payment_id: p.id,
     p_contract_id: contractId,
@@ -221,7 +256,7 @@ export async function handleAsaasWebhook(
     p_amount_cents: typeof p.value === 'number' ? reaisParaCentavos(p.value) : null,
     p_status: statusEspelhado,
     p_due_date: p.dueDate ?? null,
-    p_paid_at: paidAtFrom(p),
+    p_paid_at: paidAt,
     p_billing_type: p.billingType ?? null,
     p_reference_ym: referenceYm,
     p_raw: evt as never,
@@ -234,14 +269,13 @@ export async function handleAsaasWebhook(
   // F5 (Sol r2): a QUITAÇÃO da avulsa acontece DENTRO da própria RPC (mesma
   // transação do espelho) — vale igual para este webhook e para a adoção da
   // emissão. Aqui não sobra passo nenhum.
-  //
-  // PR 3 do ADR-048 (decisão do dono, 06/12/2026): data de pagamento ilegível ou
-  // impossível não vira vazio calado. O espelho entra com status e valor (a
-  // cobrança paga não fica "em aberto"), sem a data, e o erro fica na inbox como
-  // TERMINAL: visível em Ajustes, sem reenvio infinito do Asaas.
-  const invalida = dataDePagamentoInvalida(p)
   if (invalida !== null) {
-    return finish(`data de pagamento inválida no aviso (${invalida}): pagamento ${p.id} espelhado sem a data`)
+    const semData = paidAt === null
+    return finish(
+      `${ERRO_DATA_DE_PAGAMENTO} (${invalida}): pagamento ${p.id} espelhado ` +
+        (semData ? 'sem a data' : 'com a data anterior') +
+        (aulaAvulsa && semData ? '; a aula avulsa não foi quitada' : ''),
+    )
   }
   return finish(null)
 }

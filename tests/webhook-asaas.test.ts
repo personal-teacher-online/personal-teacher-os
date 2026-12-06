@@ -206,6 +206,28 @@ describe('paid_at vem do contrato REAL do Asaas (paymentDate)', () => {
       expect(inbox.error).toContain(`data de pagamento inválida no aviso (${ruim})`)
     }
   })
+
+  // Revisão de risco, leitura 1 (Aviso 2): a data estragada de um evento não
+  // apaga a data boa que um evento anterior gravou.
+  it('data inválida depois de uma boa: a data anterior fica, e o erro diz isso', async () => {
+    const c = await createPrivateContract(sql)
+    const payId = 'pay_' + crypto.randomUUID().slice(0, 12)
+    const boa = evt({ event: 'PAYMENT_CONFIRMED' }, { id: payId, externalReference: c.contractId, paymentDate: '2026-09-04' })
+    expect((await call(boa)).status).toBe(200)
+    const [antes] = await sql`select paid_at from payments where asaas_payment_id = ${payId}`
+    expect(antes.paid_at).not.toBeNull()
+
+    const ruim = evt({}, { id: payId, externalReference: c.contractId, paymentDate: '2026-02-31' })
+    expect((await call(ruim)).status).toBe(200)
+    const [depois] = await sql`select status, paid_at from payments where asaas_payment_id = ${payId}`
+    expect(depois.status).toBe('RECEIVED')
+    expect(depois.paid_at).toEqual(antes.paid_at)
+
+    const [inbox] = await sql`
+      select processed_at, error from webhook_inbox where source = 'asaas' and event_id = ${ruim.id}`
+    expect(inbox.processed_at).not.toBeNull()
+    expect(inbox.error).toContain('com a data anterior')
+  })
 })
 
 describe('robustez', () => {
@@ -216,6 +238,30 @@ describe('robustez', () => {
     expect((await call(e)).status).toBe(200)
     const [row] = await sql`select error from webhook_inbox where event_id = ${e.id}`
     expect(row.error).toContain('ignorado')
+  })
+})
+
+// Revisão de risco, leitura 1 (Aviso 2): avulsa paga com data estragada não é
+// quitada (não há instante para `single_paid_at`), e o erro na inbox diz isso.
+describe('avulsa com data de pagamento inválida', () => {
+  it('cobrança espelhada, aula não quitada, e o erro avisa que a aula ficou aberta', async () => {
+    const c = await createPrivateContract(sql)
+    const [aula] = await sql`
+      insert into class_instances
+        (contract_id, teacher_id, starts_at_utc, ends_at_utc, local_time_snapshot,
+         state, single_kind, single_price_cents)
+      values (${c.contractId}, ${c.teacherId}, now() + interval '72 hours',
+              now() + interval '73 hours', 'avulsa data ruim', 'scheduled', 'extra_paid', 15000)
+      returning id`
+    const e = evt({}, { externalReference: aula.id, paymentDate: '2026-02-31' })
+    expect((await call(e)).status).toBe(200)
+
+    const [pay] = await sql`select status, paid_at from payments where asaas_payment_id = ${e.payment.id}`
+    expect(pay).toMatchObject({ status: 'RECEIVED', paid_at: null })
+    const [row] = await sql`select single_paid_at from class_instances where id = ${aula.id}`
+    expect(row.single_paid_at).toBeNull()
+    const [inbox] = await sql`select error from webhook_inbox where source = 'asaas' and event_id = ${e.id}`
+    expect(inbox.error).toContain('a aula avulsa não foi quitada')
   })
 })
 

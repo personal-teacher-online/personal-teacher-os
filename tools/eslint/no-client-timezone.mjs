@@ -32,7 +32,7 @@
 
 import noFixedOffset from './no-fixed-offset.mjs'
 
-const PROIBIDOS_LOCALE =new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
+const PROIBIDOS_LOCALE = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
 
 /** Objetos globais por onde `Date`/`Intl` também são alcançáveis. */
 const GLOBAIS = new Set(['globalThis', 'window', 'self'])

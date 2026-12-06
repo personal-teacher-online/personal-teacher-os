@@ -18,6 +18,7 @@ import { fmtBRL, fmtCivilDate } from '@/lib/format'
 import { situacaoDaView, type SituacaoDaCobranca } from '@/lib/admin/financeiro-rotulos'
 import { verboDoVencimento } from '@/lib/portal/pagamentos'
 import { createClient } from '@/lib/supabase/server'
+import { avisoResolvido } from '@/lib/webhooks/asaas'
 import { DateTime } from 'luxon'
 import { z } from 'zod'
 
@@ -112,7 +113,7 @@ export async function getFinanceiro(
     // posterior — sai da conta (Sol F6 · P2: senão o badge nunca mais zerava).
     supabase
       .from('webhook_inbox')
-      .select('processed_at, payload')
+      .select('processed_at, error, payload')
       .eq('source', 'asaas')
       .not('error', 'is', null)
       .limit(500),
@@ -149,29 +150,37 @@ export async function getFinanceiro(
       : contagens[aba === 'aberto' ? 'aberto' : aba === 'pagas' ? 'pagas' : 'todas'],
     naoConciliadas: await eventosComErroSemResolucao(
       supabase,
-      exigir('inbox com erro', inboxR) as Array<{ processed_at: string | null; payload: unknown }>,
+      exigir('inbox com erro', inboxR) as LinhaDaInbox[],
     ),
   }
 }
 
-/** Presos (replay pendente) + terminais cuja cobrança AINDA não tem espelho. */
+type LinhaDaInbox = { processed_at: string | null; error: string | null; payload: unknown }
+
+/** Presos (replay pendente) + terminais ainda não resolvidos: a cobrança não
+ *  tem espelho, ou (data de pagamento inválida, PR 3 do ADR-048) não tem data. */
 async function eventosComErroSemResolucao(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  linhas: Array<{ processed_at: string | null; payload: unknown }>,
+  linhas: LinhaDaInbox[],
 ): Promise<number> {
   const payId = (l: { payload: unknown }) =>
     (l.payload as { payment?: { id?: string } } | null)?.payment?.id ?? null
   const presos = linhas.filter((l) => !l.processed_at)
   const terminais = linhas.filter((l) => l.processed_at)
   const ids = [...new Set(terminais.map(payId).filter((x): x is string => Boolean(x)))]
-  let resolvidos = new Set<string>()
+  const espelhos = new Map<string, { paid_at: string | null }>()
   if (ids.length > 0) {
-    const { data } = await supabase.from('payments').select('asaas_payment_id').in('asaas_payment_id', ids)
-    resolvidos = new Set((data ?? []).map((p) => p.asaas_payment_id as string))
+    const { data } = await supabase
+      .from('payments')
+      .select('asaas_payment_id, paid_at')
+      .in('asaas_payment_id', ids)
+    for (const p of data ?? []) {
+      espelhos.set(p.asaas_payment_id as string, { paid_at: (p.paid_at as string | null) ?? null })
+    }
   }
   return presos.length + terminais.filter((l) => {
     const id = payId(l)
-    return !(id && resolvidos.has(id))
+    return !avisoResolvido(l.error, id ? espelhos.get(id) : undefined)
   }).length
 }
 
