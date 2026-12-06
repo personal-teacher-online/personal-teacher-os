@@ -21,12 +21,14 @@ ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_TELEMETRY_DISABLED=1 \
+    TZ=UTC \
     NODE_OPTIONS=--max-old-space-size=3072
 RUN npm run build
 
 FROM node:22-alpine AS runner
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Lei 1: servidor e container sempre em UTC (o builder também: o build pré-renderiza).
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 TZ=UTC
 # yt-dlp: transcript dos vídeos do listening (Fábrica de Slides FS-M3, ADR-022).
 RUN apk add --no-cache yt-dlp
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs

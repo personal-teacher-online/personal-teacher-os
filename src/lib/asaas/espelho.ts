@@ -3,7 +3,7 @@
 // do banco e a config chegam injetados; quem os cria é código de servidor).
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { reaisParaCentavos, type AsaasCobranca } from '@/lib/asaas/client'
-import { paidAtDoAsaas } from '@/lib/webhooks/asaas'
+import { dataDePagamentoInvalida, paidAtDoAsaas } from '@/lib/webhooks/asaas'
 
 /**
  * Espelha uma cobrança de AULA AVULSA a partir da RESPOSTA da API (F5) — a
@@ -21,6 +21,11 @@ export async function espelharCobrancaDaApi(
    *  espelho ficava sem conserto). `actor` sai do diff e vira o ator da linha. */
   emissao?: Record<string, unknown>,
 ): Promise<string | null> {
+  // PR 3 do ADR-048: data de pagamento estragada é erro dito a quem emitiu, como
+  // era quando o banco recusava o instante; nunca vira vazio calado.
+  const invalida = dataDePagamentoInvalida(cobranca)
+  if (invalida !== null) return `data de pagamento inválida na cobrança (${invalida})`
+
   const referenceYm =
     typeof cobranca.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(cobranca.dueDate)
       ? cobranca.dueDate.slice(0, 7)

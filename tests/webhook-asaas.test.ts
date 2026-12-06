@@ -178,13 +178,49 @@ describe('paid_at vem do contrato REAL do Asaas (paymentDate)', () => {
     expect(pay.local_date).toBe('2026-09-04')
   })
 
-  it('data não parseável não derruba o handler: paid_at NULL e evento processado', async () => {
+  // PR 3 do ADR-048 (decisão do dono, 06/12/2026): data de pagamento estragada
+  // (impossível ou ilegível) não vira vazio calado. O aviso fica PRESO, como a
+  // data impossível já ficava quando o banco recusava o instante: nada se
+  // espelha, o handler não cai (200) e o Financeiro conta o preso.
+  it.each(['2026-02-31', 'lixo'])(
+    'data %s: aviso preso com o erro dito, nada espelhado, handler responde 200',
+    async (ruim) => {
+      const c = await createPrivateContract(sql)
+      const e = evt({}, { externalReference: c.contractId, paymentDate: ruim })
+      expect((await call(e)).status).toBe(200)
+
+      const pays = await sql`select 1 from payments where asaas_payment_id = ${e.payment.id}`
+      expect(pays).toHaveLength(0)
+      const [inbox] = await sql`
+        select processed_at, error from webhook_inbox where source = 'asaas' and event_id = ${e.id}`
+      expect(inbox.processed_at).toBeNull()
+      expect(inbox.error).toContain(`data de pagamento inválida no aviso (${ruim})`)
+      expect(inbox.error).toContain('não espelhado')
+    },
+  )
+
+  // Revisão de risco, leitura 1 (Aviso 2): a data estragada de um evento não
+  // apaga a data boa que um evento anterior gravou.
+  it('data inválida depois de uma boa: a cobrança fica como estava, e o aviso novo fica preso', async () => {
     const c = await createPrivateContract(sql)
-    const e = evt({}, { externalReference: c.contractId, paymentDate: 'lixo' })
-    expect((await call(e)).status).toBe(200)
-    const [pay] = await sql`
-      select paid_at from payments where asaas_payment_id = ${e.payment.id}`
-    expect(pay.paid_at).toBeNull()
+    const payId = 'pay_' + crypto.randomUUID().slice(0, 12)
+    const boa = evt(
+      { event: 'PAYMENT_CONFIRMED' },
+      { id: payId, status: 'CONFIRMED', externalReference: c.contractId, paymentDate: '2026-09-04' },
+    )
+    expect((await call(boa)).status).toBe(200)
+    const [antes] = await sql`select status, paid_at from payments where asaas_payment_id = ${payId}`
+    expect(antes.paid_at).not.toBeNull()
+
+    const ruim = evt({}, { id: payId, externalReference: c.contractId, paymentDate: '2026-02-31' })
+    expect((await call(ruim)).status).toBe(200)
+    const [depois] = await sql`select status, paid_at from payments where asaas_payment_id = ${payId}`
+    expect(depois).toEqual(antes)
+
+    const [inbox] = await sql`
+      select processed_at, error from webhook_inbox where source = 'asaas' and event_id = ${ruim.id}`
+    expect(inbox.processed_at).toBeNull()
+    expect(inbox.error).toContain('data de pagamento inválida no aviso (2026-02-31)')
   })
 })
 
@@ -196,6 +232,32 @@ describe('robustez', () => {
     expect((await call(e)).status).toBe(200)
     const [row] = await sql`select error from webhook_inbox where event_id = ${e.id}`
     expect(row.error).toContain('ignorado')
+  })
+})
+
+// Revisão de risco, leitura 1 (Aviso 2): avulsa paga com data estragada não é
+// quitada (não há instante para `single_paid_at`), e o aviso preso diz isso.
+describe('avulsa com data de pagamento inválida', () => {
+  it('nada espelhado, aula não quitada, aviso preso dizendo que a aula ficou aberta', async () => {
+    const c = await createPrivateContract(sql)
+    const [aula] = await sql`
+      insert into class_instances
+        (contract_id, teacher_id, starts_at_utc, ends_at_utc, local_time_snapshot,
+         state, single_kind, single_price_cents)
+      values (${c.contractId}, ${c.teacherId}, now() + interval '72 hours',
+              now() + interval '73 hours', 'avulsa data ruim', 'scheduled', 'extra_paid', 15000)
+      returning id`
+    const e = evt({}, { externalReference: aula.id, paymentDate: '2026-02-31' })
+    expect((await call(e)).status).toBe(200)
+
+    const pays = await sql`select 1 from payments where asaas_payment_id = ${e.payment.id}`
+    expect(pays).toHaveLength(0)
+    const [row] = await sql`select single_paid_at from class_instances where id = ${aula.id}`
+    expect(row.single_paid_at).toBeNull()
+    const [inbox] = await sql`
+      select processed_at, error from webhook_inbox where source = 'asaas' and event_id = ${e.id}`
+    expect(inbox.processed_at).toBeNull()
+    expect(inbox.error).toContain('a aula avulsa não foi quitada')
   })
 })
 
