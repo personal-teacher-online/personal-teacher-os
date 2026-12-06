@@ -65,7 +65,11 @@ afterAll(async () => {
     await sql`delete from webhook_inbox where source = 'meta' and event_id = ${`${w}:message`}`
   }
   if (alunos.length) await sql`delete from students where id = any(${alunos})`
-  if (professoras.length) await sql`delete from teachers where id = any(${professoras})`
+  if (professoras.length) {
+    // a professora nasce com vigência inicial (20261205000100), e a FK não tem cascade
+    await sql`delete from teacher_rate_periods where teacher_id = any(${professoras})`
+    await sql`delete from teachers where id = any(${professoras})`
+  }
   // só os logins de aluno: admin criada aqui pode ter recebido aviso enfileirado
   // por outro arquivo em paralelo (o outbox a referencia), como nos vizinhos
   if (usuarios.length) await sql`delete from auth.users where id = any(${usuarios})`

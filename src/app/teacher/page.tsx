@@ -142,7 +142,7 @@ export default async function TeacherPage({
       .order('starts_at_utc'),
     supabase
       .from('teacher_statements')
-      .select('id, period_start, period_end, audited_hours, rate_cents, adjustments_cents, manual_adjustments_cents, total_cents, status')
+      .select('id, period_start, period_end, audited_hours, rate_cents, adjustments_cents, manual_adjustments_cents, total_cents, paid_base_cents, status')
       .eq('teacher_id', teacher.id)
       .order('period_start', { ascending: false })
       .limit(12),
@@ -802,7 +802,7 @@ export default async function TeacherPage({
                     <span className="text-ink-600 first-letter:uppercase">{periodo}</span>
                     <span className="flex items-center gap-3">
                       <span className="text-xs text-ink-400">
-                        {horas} h × {fmtBRL(st.rate_cents)}
+                        {horas} h de aula = {fmtBRL(st.paid_base_cents)}
                         {ajustes !== 0 && ` + ajustes ${fmtBRL(ajustes)}`}
                       </span>
                       <span className="font-mono font-semibold text-ink-900 tabular-nums">{fmtBRL(st.total_cents)}</span>
