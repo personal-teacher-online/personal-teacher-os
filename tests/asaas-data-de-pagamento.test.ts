@@ -1,0 +1,38 @@
+// PR 3 do ADR-048 (Lei 1): a data de pagamento do Asaas vira instante pela ZONA
+// IANA de Brasília, nunca por offset fixo. Conta pura, sem banco: o calendário
+// fixo é permitido aqui (.claude/rules/testes.md).
+import { describe, expect, it } from 'vitest'
+import { dataDePagamentoInvalida, paidAtDoAsaas } from '../src/lib/webhooks/asaas'
+
+describe('paidAtDoAsaas: meio-dia de Brasília pela zona, nunca por offset fixo', () => {
+  it('data do antigo horário de verão usa o offset daquele dia (-02:00)', () => {
+    // Com o "-03:00" cravado, o instante saía uma hora depois (15:00Z).
+    expect(paidAtDoAsaas({ paymentDate: '2018-12-15' })).toBe('2018-12-15T14:00:00.000Z')
+  })
+
+  it('data de hoje continua no meio-dia de Brasília (-03:00)', () => {
+    expect(paidAtDoAsaas({ paymentDate: '2026-09-04' })).toBe('2026-09-04T15:00:00.000Z')
+  })
+
+  it('clientPaymentDate vale quando paymentDate falta', () => {
+    expect(paidAtDoAsaas({ clientPaymentDate: '2026-09-04' })).toBe('2026-09-04T15:00:00.000Z')
+  })
+
+  it('data impossível não vira instante (o banco recusaria e o aviso ficaria preso)', () => {
+    expect(paidAtDoAsaas({ paymentDate: '2026-02-31' })).toBeNull()
+  })
+})
+
+describe('dataDePagamentoInvalida: o que veio e não serve fica dito, nunca vira vazio calado', () => {
+  it('data impossível e texto ilegível são devolvidos como vieram', () => {
+    expect(dataDePagamentoInvalida({ paymentDate: '2026-02-31' })).toBe('2026-02-31')
+    expect(dataDePagamentoInvalida({ paymentDate: 'lixo' })).toBe('lixo')
+  })
+
+  it('data boa ou ausente não é erro', () => {
+    expect(dataDePagamentoInvalida({ paymentDate: '2026-09-04' })).toBeNull()
+    expect(dataDePagamentoInvalida({ paymentDate: null })).toBeNull()
+    expect(dataDePagamentoInvalida({ paymentDate: '' })).toBeNull()
+    expect(dataDePagamentoInvalida({})).toBeNull()
+  })
+})

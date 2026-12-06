@@ -186,6 +186,26 @@ describe('paid_at vem do contrato REAL do Asaas (paymentDate)', () => {
       select paid_at from payments where asaas_payment_id = ${e.payment.id}`
     expect(pay.paid_at).toBeNull()
   })
+
+  // PR 3 do ADR-048 (decisão do dono, 06/12/2026): o inválido não some calado.
+  it('data impossível: cobrança espelhada sem a data, erro TERMINAL na inbox, sem reenvio infinito', async () => {
+    const c = await createPrivateContract(sql)
+    for (const ruim of ['2026-02-31', 'lixo']) {
+      const e = evt({}, { externalReference: c.contractId, paymentDate: ruim })
+      expect((await call(e)).status).toBe(200)
+
+      // A cobrança entra com status e valor: paga não fica "em aberto" na tela.
+      const [pay] = await sql`
+        select status, amount_cents, paid_at from payments where asaas_payment_id = ${e.payment.id}`
+      expect(pay).toMatchObject({ status: 'RECEIVED', amount_cents: 60000, paid_at: null })
+
+      // O erro fica dito e o aviso fechado (processed_at): o Asaas não reenvia.
+      const [inbox] = await sql`
+        select processed_at, error from webhook_inbox where source = 'asaas' and event_id = ${e.id}`
+      expect(inbox.processed_at).not.toBeNull()
+      expect(inbox.error).toContain(`data de pagamento inválida no aviso (${ruim})`)
+    }
+  })
 })
 
 describe('robustez', () => {

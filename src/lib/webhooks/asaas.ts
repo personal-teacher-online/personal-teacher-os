@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { DateTime } from 'luxon'
 import { reaisParaCentavos } from '@/lib/asaas/client'
 import { safeTokenEqual } from '@/lib/auth/token'
 
@@ -36,17 +37,42 @@ interface AsaasPayment {
   deleted?: boolean
 }
 
+/** Fuso em que o Asaas escreve as datas civis (Brasília). */
+const FUSO_DO_ASAAS = 'America/Sao_Paulo'
+
+type ComDataDePagamento = { paymentDate?: string | null; clientPaymentDate?: string | null }
+
+/** O valor que o Asaas mandou como data de pagamento; '' conta como ausente. */
+function dataBruta(p: ComDataDePagamento): unknown {
+  const d = p.paymentDate ?? p.clientPaymentDate ?? null
+  return d === '' ? null : d
+}
+
+/** 'YYYY-MM-DD' → meio-dia daquele dia em Brasília, em UTC; o resto → null. */
+function meioDiaDoAsaas(d: unknown): string | null {
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null
+  // Lei 1: o offset sai da zona IANA para AQUELE dia (o "-03:00" cravado errava
+  // as datas do antigo horário de verão e erraria de novo se ele voltar).
+  const meioDia = DateTime.fromISO(`${d}T12:00:00`, { zone: FUSO_DO_ASAAS })
+  return meioDia.isValid ? meioDia.toUTC().toISO() : null
+}
+
 /** Data civil do Asaas ('YYYY-MM-DD', fuso de Brasília) → instante no MEIO-DIA de
  *  São Paulo (nunca meia-noite UTC, que viraria o dia anterior em Cuiabá — Lei 1).
- *  Valor não parseável → null (payload externo nunca derruba o handler).
+ *  Data ausente, ilegível ou impossível (31/02) → null: payload externo nunca
+ *  derruba o handler. Quem recebe do webhook avisa o inválido por
+ *  `dataDePagamentoInvalida`; ele nunca some calado.
  *  Exportada: a emissão do F5 espelha a RESPOSTA da API com a MESMA regra. */
-export function paidAtDoAsaas(p: {
-  paymentDate?: string | null
-  clientPaymentDate?: string | null
-}): string | null {
-  const d = p.paymentDate ?? p.clientPaymentDate ?? null
-  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null
-  return `${d}T12:00:00-03:00`
+export function paidAtDoAsaas(p: ComDataDePagamento): string | null {
+  return meioDiaDoAsaas(dataBruta(p))
+}
+
+/** A data de pagamento que VEIO e não vira instante (ilegível ou impossível),
+ *  como texto; null quando ela é boa ou não veio. */
+export function dataDePagamentoInvalida(p: ComDataDePagamento): string | null {
+  const d = dataBruta(p)
+  if (d === null || d === undefined) return null
+  return meioDiaDoAsaas(d) === null ? String(d).slice(0, 60) : null
 }
 const paidAtFrom = paidAtDoAsaas
 
@@ -208,5 +234,14 @@ export async function handleAsaasWebhook(
   // F5 (Sol r2): a QUITAÇÃO da avulsa acontece DENTRO da própria RPC (mesma
   // transação do espelho) — vale igual para este webhook e para a adoção da
   // emissão. Aqui não sobra passo nenhum.
+  //
+  // PR 3 do ADR-048 (decisão do dono, 06/12/2026): data de pagamento ilegível ou
+  // impossível não vira vazio calado. O espelho entra com status e valor (a
+  // cobrança paga não fica "em aberto"), sem a data, e o erro fica na inbox como
+  // TERMINAL: visível em Ajustes, sem reenvio infinito do Asaas.
+  const invalida = dataDePagamentoInvalida(p)
+  if (invalida !== null) {
+    return finish(`data de pagamento inválida no aviso (${invalida}): pagamento ${p.id} espelhado sem a data`)
+  }
   return finish(null)
 }
