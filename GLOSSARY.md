@@ -11,8 +11,8 @@ implementada: servem para planejar e para escrever a implementação, e não ent
 ### Aulas particulares: remarcar, cancelar e repor
 
 **Remarcação**:
-A mudança de uma aula para outro horário a pedido da aluna, com o aviso mínimo do contrato. Gasta uma unidade da
-alçada mensal ou, com a alçada esgotada, um crédito de reposição.
+A mudança de uma aula para outro horário. Pedida pela aluna com o aviso mínimo do contrato, gasta uma unidade da
+alçada mensal ou, com a alçada esgotada, um crédito de reposição; pedida pela escola, não gasta nada.
 _Evitar_: reagendamento, troca de horário
 
 **Alçada mensal**:
@@ -29,7 +29,7 @@ Aula a que a aluna não veio sem ter remarcado nem cancelado a tempo. Conta como
 _Evitar_: aula perdida, ausência
 
 **Reposição**:
-Aula que substitui outra que não aconteceu no horário marcado.
+Aula dada no lugar de outra que saiu da agenda sem novo horário escolhido na hora.
 _Evitar_: aula extra, compensação
 
 **Crédito de reposição**:
@@ -37,7 +37,7 @@ O registro, no ledger do contrato, de uma reposição que a aluna ainda pode mar
 _Evitar_: saldo de aulas, bônus
 
 **Cortesia**:
-Exceção que só a dona concede, com motivo, fora da alçada ou do prazo.
+Exceção que só a dona concede, com motivo, sem gastar alçada nem crédito de reposição.
 _Evitar_: abono, exceção manual
 
 **Aula desmarcada** (ADR-051, ainda não vale no app):

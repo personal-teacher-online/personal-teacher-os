@@ -1,7 +1,8 @@
 # ADR-044 — A expiração dos créditos de mentoria não espera validação de advogado
 
 **Data:** 16/11/2026 · **Status:** aceita (decisão do dono, 16/11/2026); o item 2 da Decisão e o último ponto da
-Consequência, que mantinham as outras exigências, deixaram de valer com o ADR-052 (06/12/2026)
+Consequência, que mantinham as outras exigências (jurídica, trabalhista e contábil), deixaram de valer com o
+ADR-052 (06/12/2026)
 
 ## Contexto
 

@@ -36,7 +36,7 @@ A dona pediu validade de 30 dias (90 quando a falha é da escola). O dono pesou 
 
 ## Decisão
 
-Os itens trazem, entre parênteses, a resposta do dono em chat que os fechou, quando não estão na seção 6.
+Os itens que vêm das respostas do dono em chat trazem isso entre parênteses; os outros vêm do texto da seção 6.
 
 1. **A aula desmarcada dentro da regra abre uma reposição** (dono, 06/12/2026). A aluna que desmarca com o aviso
    mínimo do contrato e dentro da alçada do mês fica com uma reposição em aberto. Ela pode marcar o novo horário na
@@ -44,9 +44,10 @@ Os itens trazem, entre parênteses, a resposta do dono em chat que os fechou, qu
    aviso mínimo, vale o ADR-018: a aula não é reposta. Com a alçada do mês esgotada, este ADR não muda o que o banco
    faz hoje (gasta um crédito de reposição, se houver); se esse desvio continua é pergunta do plano da implementação.
 2. **Prazo: a reposição acontece até o último dia do mês seguinte ao da aula original.** O mês conta pelo fuso do
-   horário fixo da aluna, e não por onde ela está no dia nem pelo cadastro dela (dono, 06/12/2026): é a zona IANA
-   que `class_instance_tz` devolve para a aula original (Lei 1). O que se confere é a data local da aula de
-   reposição, nessa mesma zona, e não o dia em que a aluna marcou.
+   horário fixo da aluna, e não por onde ela está no dia nem pelo cadastro dela (dono, 06/12/2026; Lei 1). Para a
+   aula que nasceu de um horário fixo, é a zona IANA que `class_instance_tz` devolve; a aula avulsa e o contrato com
+   horários em zonas diferentes ficam para o plano. O que se confere é a data local da aula de reposição, nessa
+   mesma zona, e não o dia em que a aluna marcou.
 3. **Nada passa do último dia do contrato.** A reposição em aberto não vai para outro contrato, nem na renovação
    nem no encerramento com contrato de destino (na renovação a aluna muda de nível e faz a prova com as reposições
    feitas). Para isso o contrato de aula particular ganha a data de **fim previsto**, obrigatória, que a dona
@@ -65,10 +66,10 @@ Os itens trazem, entre parênteses, a resposta do dono em chat que os fechou, qu
 8. **Venceu.** Para a aluna, a aula conta como dada. Para a professora, não entra hora paga.
 9. **Exceção é cortesia da dona**, com motivo e registrada em `audit_log`: viagem longa e caso fora da regra. O app
    não ganha regra especial para eles.
-10. **Avisos à aluna**, no lugar dos de 30 e 15 dias: no dia 1º, as reposições cujo prazo cai naquele mês ("você
-    tem X reposições para fazer até o fim deste mês"); e 7 dias antes do fim do prazo ("faltam 7 dias e ainda há X
-    reposições"). O dia 1º e o mês são os da zona do item 2. Quando o prazo não é o último dia do mês (fim previsto
-    do contrato, pausa, reposição cancelada pela escola), os dois avisos dizem a data do prazo.
+10. **Avisos à aluna**, no lugar dos de 30 e 15 dias: no dia 1º, um aviso só com as reposições cujo prazo cai
+    naquele mês ("você tem X reposições para fazer até o fim deste mês"); e 7 dias antes do fim de cada prazo
+    ("faltam 7 dias e ainda há X reposições"). O dia 1º e o mês são os da zona do item 2. Quando algum prazo não é
+    o último dia do mês (fim previsto do contrato, pausa, reposição cancelada pela escola), o aviso diz a data.
 11. **Prazo e avisos são fixos.** Não viram campo da tela Ajustes nem do contrato: o contrato assinado promete a
     regra, e um campo editável não pode desmenti-lo.
 
@@ -108,7 +109,7 @@ Previsão para a implementação (Lei 3: a regra vive no Postgres). O plano dela
 | Sem prazo novo | quando a aluna desmarca a reposição, o prazo original fica, sem piso; quando a escola cancela, o prazo conta do mês da reposição cancelada | exemplos 8, 9 e 10 |
 | Pausa | a retomada estende pelos dias parados, limitada ao fim previsto | exemplo 11 |
 | Venceu | o saldo derivado já ignora o que venceu (Lei 2); o extrato da professora não paga a hora | reposição vencida fora do saldo e fora do extrato |
-| Avisos | enfileirados no banco, uma vez por contrato, tipo de aviso e data de prazo | dia 1º e 7 dias antes, um de cada; prazo fora do fim do mês sai com a data |
+| Avisos | enfileirados no banco: o do dia 1º, uma vez por contrato e mês; o de 7 dias antes, uma vez por contrato e data de prazo | duas reposições com prazos diferentes no mês geram um aviso só no dia 1º, com as datas; o de 7 dias antes sai uma vez por prazo |
 | Prazo e avisos fixos | as RPCs de contrato deixam de receber validade em dias | criar e editar contrato sem os parâmetros de validade |
 
 ## O que foi afrouxado de propósito, e o que segura no lugar
@@ -149,5 +150,7 @@ Previsão para a implementação (Lei 3: a regra vive no Postgres). O plano dela
   - se a reposição que nasce a menos de 7 dias do prazo gera aviso à aluna na hora;
   - como a reposição marcada depois guarda a zona do horário fixo (sem a cadeia de remarcação,
     `class_instance_tz` hoje cai na zona do cadastro da aluna);
+  - qual zona vale quando a aula original é avulsa, sem horário fixo, e quando o contrato tem horários em zonas
+    diferentes;
   - o contrato de grupo, a reposição já marcada dentro de uma pausa e a remarcação pedida pela escola que levaria
     a reposição para depois do prazo.
