@@ -47,7 +47,8 @@
 //    bem sucedido devolve ao `/portal`), a recarga deixa a pessoa na tela atual.
 //    Hoje isso é teórico: a corrida SÓ foi observada quando o `redirect` volta
 //    para o endereço em que a pessoa já está — a etapa 1 → 2 do briefing, que
-//    leva para `?etapa=2`, passou 10 de 10 em ~130ms. É por isso que recarregar
+//    leva para `?etapa=2`, passou 10 de 10 em ~130ms (no painel da professora
+//    ela aparece também com troca de endereço: segundo adendo do ADR-030). É por isso que recarregar
 //    `location.href` é o destino CERTO e não um paliativo: quando a corrida
 //    acontece, o endereço atual já é aonde o `redirect` queria chegar.
 // Os dois preços são pequenos perto do que se evita: um ato que aconteceu no

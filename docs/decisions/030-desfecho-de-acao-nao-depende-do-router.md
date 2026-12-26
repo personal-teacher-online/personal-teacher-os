@@ -55,6 +55,9 @@ agendamento do React.
 
 ### A corrida só aparece quando o redirect volta para a MESMA url
 
+> Corrigido em 26/12/2026: no painel da professora ela aparece também quando o endereço muda, no `redirect` de uma ação e
+> no clique de um link. Medição no segundo adendo. O que segue vale para as telas do portal medidas aqui.
+
 Medição decisiva, 10 rodadas: a etapa 1 → 2 do briefing (caminho de SUCESSO, em
 que `redirect` leva para `?etapa=2`, endereço DIFERENTE do atual) avançou
 **10 de 10 em ~130 ms**, sem uma única perda. Os dois casos que travam —
@@ -162,3 +165,26 @@ na tela:
 - **A decisão 4 continua:** o intervalo do `BotaoEntrar` não muda. Aqui o render é pedido só durante o envio, por
   quem enviou, e não depende de haver um contador na tela.
 - As telas que usam o `ResgateDoEnvio` ficam como estão.
+
+## Segundo adendo (26/12/2026) — a troca de endereço também perde a tela
+
+Confirmar uma remarcação leva a professora de `/teacher/remarcar/…` para `/teacher?aba=aulas`: outro endereço. A corrida
+acontece ali do mesmo jeito, e acontece no clique de um link, sem ação nenhuma. Medido na bancada, build de produção, um
+clique por rodada, sem intermediário na rede:
+
+| o que se clica | rodadas paradas antes | rodadas paradas depois |
+|---|---|---|
+| "Confirmar remarcação" (computador, celular e Chrome) | 24 de 40 | 0 de 64 |
+| "remarcar", na aba Aulas | 17 de 91 | 0 de 70 |
+| "Escolher outro horário" | 10 de 66 | 0 de 70 |
+
+Parada quer dizer: a resposta chegou inteira, e a tela não mudou até o fim da espera, que foi de 6 a 45 s.
+
+- **O `SoltarEnvio` serve também à ação que termina em `redirect`.** O formulário de confirmar a remarcação o monta.
+- **Peça nova:** `src/components/kit/SoltarNavegacao.tsx`, o mesmo pedido de render para um link, por `useLinkStatus`.
+  Montado só nos três links da remarcação. O horário da lista não parou nas medições, mas é o mesmo tipo de link.
+- **O cinto de 12 s sai de cena enquanto o `SoltarEnvio` está no envio.** Com ele, a ação de 15 s soltava o botão aos 12 s
+  e aceitava um segundo envio. Conexão que cai ou servidor que responde erro não prende ninguém: a tela de erro, com
+  "Tentar de novo", aparece em até 1,4 s.
+- **Seguem com a corrida** os formulários da professora que não montam a peça: cancelar aula parou em 4 de 6 rodadas, e
+  criar janela semanal, em 7 de 10.
