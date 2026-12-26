@@ -134,6 +134,23 @@ describe('Reposições e privacidade da ficha', () => {
     expect(JSON.stringify(arquivo.payload)).not.toContain(privada)
   })
 
+  it('a exportação diz que há anotação interna fora do arquivo, e só quando há', async () => {
+    const { studentId } = await preparar({ creditos: 2 })
+    const comAnotacao = await buildStudentExport(admin, studentId)
+    if (!comAnotacao.ok) throw Error(comAnotacao.detail)
+    expect(comAnotacao.payload.observacoes).toEqual([
+      '2 movimentos de crédito têm anotação interna da equipe. O texto dessas anotações não faz parte deste arquivo.',
+    ])
+    expect(Object.keys(comAnotacao.payload.creditos[0] as object)).not.toContain('note')
+
+    const outra = await createPrivateContract(sql)
+    await sql`select public.earn_makeup(${outra.contractId}, 'initial_backlog', ${daysFromToday(30)})`
+    const semAnotacao = await buildStudentExport(admin, outra.studentId)
+    if (!semAnotacao.ok) throw Error(semAnotacao.detail)
+    expect(semAnotacao.payload.creditos).toHaveLength(1)
+    expect(semAnotacao.payload.observacoes).toEqual([])
+  })
+
   it('depois de agendar, só a dona vê a reposição marcada e o saldo disponível fica vazio', async () => {
     const c = await preparar()
     const { aluna, contractId, studentId } = c

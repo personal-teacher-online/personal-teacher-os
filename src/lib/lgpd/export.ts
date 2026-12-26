@@ -18,6 +18,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface StudentExport {
   exported_at: string
+  /** o que a escola guarda sobre estas linhas e o arquivo não traz, dito por extenso */
+  observacoes: string[]
   aluno: unknown
   contratos: unknown[]
   aulas: unknown[]
@@ -45,6 +47,18 @@ export class ExportIncompletoError extends Error {
     super(`export do aluno incompleto: a seção "${secao}" falhou (${causa})`)
     this.name = 'ExportIncompletoError'
   }
+}
+
+/** Uma linha de `admin_makeup_statement`: só o que o arquivo usa. */
+interface MovimentoDeCredito {
+  id: number
+  contract_id: string
+  delta: number
+  reason: string
+  expires_on: string | null
+  duration_min: number | null
+  created_at: string
+  note: string | null
 }
 
 interface Resposta<T> {
@@ -110,11 +124,7 @@ export async function buildStudentExport(
           .order('starts_at_utc')
       : vazio,
     contractIds.length
-      ? supabase
-          .from('makeup_ledger')
-          .select('id, contract_id, delta, reason, expires_on, duration_min, created_at')
-          .in('contract_id', contractIds)
-          .order('created_at')
+      ? supabase.rpc('admin_makeup_statement', { p_contract_ids: contractIds })
       : vazio,
     contractIds.length
       ? supabase
@@ -149,14 +159,26 @@ export async function buildStudentExport(
       : vazio,
   ])) as Resposta<unknown[]>[]
 
+  // A anotação da equipe não vai no arquivo da aluna, e o arquivo diz que ela existe.
+  const movimentos = exigirLista('creditos', ledger) as MovimentoDeCredito[]
+  const comAnotacao = movimentos.filter((m) => m.note).length
+
   return {
     ok: true,
     payload: {
       exported_at: new Date().toISOString(),
+      observacoes: comAnotacao
+        ? [
+            `${comAnotacao === 1 ? '1 movimento de crédito tem' : `${comAnotacao} movimentos de crédito têm`} ` +
+              'anotação interna da equipe. O texto dessas anotações não faz parte deste arquivo.',
+          ]
+        : [],
       aluno: student,
       contratos: allContracts,
       aulas: exigirLista('aulas', classes),
-      creditos: exigirLista('creditos', ledger),
+      creditos: movimentos.map(({ id, contract_id, delta, reason, expires_on, duration_min, created_at }) => ({
+        id, contract_id, delta, reason, expires_on, duration_min, created_at,
+      })),
       pagamentos: exigirLista('pagamentos', payments),
       relatorios: exigirLista('relatorios', reports),
       politicas_aceitas: exigirLista('politicas_aceitas', policies),

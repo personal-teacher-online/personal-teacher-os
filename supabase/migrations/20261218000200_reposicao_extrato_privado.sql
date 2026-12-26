@@ -7,6 +7,11 @@ grant select (
   created_at, created_by, duration_min, consumes_ledger_id, refund_of
 ) on table public.makeup_ledger to authenticated;
 
+comment on column public.makeup_ledger.note is
+  'Motivo humano do lançamento (obrigatório no ajuste manual, M3-5). Anotação da '
+  'equipe: só a administração lê, por admin_makeup_statement. O portal não a mostra, '
+  'e a exportação dos dados do aluno diz que ela existe e não vai no arquivo.';
+
 -- `consumed_reason` é o motivo da baixa que usou o crédito, lido do ledger inteiro: a
 -- ficha mostra só os lançamentos mais recentes, e a baixa pode ficar fora do corte.
 create or replace function public.admin_makeup_statement(p_contract_ids uuid[])
@@ -38,7 +43,8 @@ begin
        where b.contract_id = any (p_contract_ids) and b.consumes_ledger_id is not null
        order by b.consumes_ledger_id, b.id
     ) baixa on baixa.consumes_ledger_id = ml.id
-   where ml.contract_id = any (p_contract_ids);
+   where ml.contract_id = any (p_contract_ids)
+   order by ml.created_at, ml.id;
 end;
 $$;
 
