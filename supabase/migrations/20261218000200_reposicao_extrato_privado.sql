@@ -190,9 +190,11 @@ grant execute on function public.student_credit_statement(integer) to authentica
 -- 4. As aulas marcadas com crédito, UMA linha por aula. A baixa fica presa à aula em
 -- que o crédito foi gasto; quem vale é a última da cadeia de remarcações.
 --   · Conta AULA, não crédito: duas remarcações pagas com crédito terminam numa só.
+--   · A aula conta até TERMINAR: a que está em andamento segue na lista, como em "Suas
+--     aulas" no portal.
 --   · Contrato encerrado entra. A renovação com virada futura encerra o contrato na
 --     hora e mantém as aulas anteriores à virada; o encerramento cancela as futuras,
---     então basta ser futura e estar agendada.
+--     então basta não ter terminado e estar agendada.
 --   · Em contrato pausado entra também a aula cuja data passou dentro da pausa: ela só
 --     tem desfecho na retomada, e até lá não some das telas. A data é comparada como
 --     em resume_contract.
@@ -218,12 +220,12 @@ as $$
   select c.contrato, ci.id, ci.starts_at_utc,
          (extract(epoch from ci.ends_at_utc - ci.starts_at_utc) / 60)::int,
          ct.status = 'paused',
-         ci.starts_at_utc < now()
+         ci.ends_at_utc < now()
     from cadeia c
     join public.class_instances ci on ci.id = c.aula and ci.contract_id = c.contrato
     join public.contracts ct on ct.id = c.contrato
    where ci.state = 'scheduled'
-     and (ci.starts_at_utc >= now()
+     and (ci.ends_at_utc >= now()
           or (ct.status = 'paused'
               and (ci.starts_at_utc at time zone public.business_tz())::date >= (
                 select min(cp.paused_on)

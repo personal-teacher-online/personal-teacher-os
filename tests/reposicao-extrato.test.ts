@@ -248,6 +248,24 @@ describe('Reposições e privacidade da ficha', () => {
     expect((await c.aluna.rpc('student_reserved_lessons')).data).toEqual([])
   })
 
+  it('a aula em andamento continua nas duas telas até terminar', async () => {
+    const c = await preparar()
+    const { aula } = await agendar(c, 4)
+    const mudarPara = (comeco: string, fim: string) => sql`
+      update class_instances
+         set starts_at_utc = now() + ${comeco}::interval, ends_at_utc = now() + ${fim}::interval
+       where id = ${aula}`
+
+    await mudarPara('-5 minutes', '55 minutes')
+    expect(await ficha(c.studentId)).toMatchObject({ agendados: 1, suspensas: [] })
+    expect((await c.aluna.rpc('student_reserved_lessons')).data).toMatchObject([{ instance_id: aula, past: false }])
+    expect(await portal(c.aluna)).toContain(`/portal/aula/${aula}`)
+
+    await mudarPara('-65 minutes', '-5 minutes')
+    expect(await ficha(c.studentId)).toMatchObject({ agendados: 0, suspensas: [] })
+    expect((await c.aluna.rpc('student_reserved_lessons')).data).toEqual([])
+  })
+
   it('duas remarcações pagas com crédito terminam numa aula só, na ficha e no portal', async () => {
     const c = await preparar({ creditos: 2, allowance: 0 })
     const original = await createInstanceAt(sql, c, instanteEm(daysFromToday(8), '10:00'))
