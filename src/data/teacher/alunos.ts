@@ -1,23 +1,53 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { fmtCivilDate, tzSuffix } from '@/lib/format'
 
 // A chave da ficha é o contrato. Um aluno pode ter mais de um vínculo e
 // o contrato de um grupo não tem student_id nem plano individual.
+// 'ended' é o contrato já renovado cuja virada ainda não chegou.
 interface Vinculo {
   contract_id: string
-  status: 'active' | 'paused'
+  status: 'active' | 'paused' | 'ended'
   student_id: string | null
   display_name: string
   level: string | null
   members: string[]
+  starts_on: string
+  ends_on: string | null
+  weekly: { weekday: number; local_time: string; iana_tz: string }[]
+}
+
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+/** "De 10/03/2026 a 05/02/2027 · ter 17:00 (horário de Cuiabá)": o que separa dois vínculos do mesmo aluno. */
+function periodoDoVinculo(v: Vinculo): string {
+  const inicio = fmtCivilDate(v.starts_on)
+  const periodo = v.ends_on ? `De ${inicio} a ${fmtCivilDate(v.ends_on)}` : `A partir de ${inicio}`
+  const horarios = [...new Set(v.weekly.map((h) => `${DIAS[h.weekday]} ${h.local_time} (${tzSuffix(h.iana_tz)})`))]
+  return [periodo, ...horarios].join(' · ')
+}
+
+/** O período só entra quando a mesma pessoa (ou grupo) tem mais de um vínculo na lista. */
+function comPeriodo(vinculos: Vinculo[]) {
+  const chave = (v: Vinculo) => v.student_id ?? `grupo ${v.display_name}`
+  const vezes = new Map<string, number>()
+  for (const v of vinculos) vezes.set(chave(v), (vezes.get(chave(v)) ?? 0) + 1)
+  return vinculos.map((v) => ({ ...v, periodo: vezes.get(chave(v))! > 1 ? periodoDoVinculo(v) : null }))
+}
+
+function registrarFalha(leitura: string, error: { message: string } | null) {
+  console.error(`[alunos da professora · leitura ${leitura} falhou]`, error?.message ?? 'resposta incompleta')
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function listarAlunos(client: SupabaseClient) {
   const { data, count, error } = await client.rpc('teacher_roster', {}, { count: 'exact' })
-  if (error || !data || (count !== null && count > data.length)) return null
+  if (error || !data || (count !== null && count > data.length)) {
+    registrarFalha('da lista', error)
+    return null
+  }
 
-  const vinculos = data as Vinculo[]
+  const vinculos = comPeriodo(data as Vinculo[])
   const individuais = vinculos.filter((v) => v.student_id !== null)
   const enviados = new Set<string>()
   const comPlano = new Set<string>()
@@ -29,8 +59,14 @@ export async function listarAlunos(client: SupabaseClient) {
         .in('contract_id', individuais.map((v) => v.contract_id)),
     ])
     // Uma resposta truncada não prova que faltam planos ou briefings.
-    if (briefings.error || planos.error || !briefings.data || !planos.data) return null
-    if ((briefings.count ?? 0) > briefings.data.length || (planos.count ?? 0) > planos.data.length) return null
+    if (briefings.error || !briefings.data || (briefings.count ?? 0) > briefings.data.length) {
+      registrarFalha('dos briefings', briefings.error)
+      return null
+    }
+    if (planos.error || !planos.data || (planos.count ?? 0) > planos.data.length) {
+      registrarFalha('dos planos', planos.error)
+      return null
+    }
     for (const b of briefings.data) enviados.add(b.student_id)
     for (const p of planos.data) comPlano.add(p.contract_id)
   }
@@ -44,9 +80,13 @@ export async function listarAlunos(client: SupabaseClient) {
 
 export async function carregarFicha(client: SupabaseClient, contract: string) {
   if (!UUID.test(contract)) return { tipo: 'ausente' } as const
-  const vinculo = await client.rpc('teacher_roster', { p_contract: contract }).maybeSingle<Vinculo>()
-  if (vinculo.error) return { tipo: 'erro' } as const
-  const aluno = vinculo.data
+  // A lista inteira, e não só este contrato: é ela que diz se a pessoa tem outro vínculo.
+  const lista = await client.rpc('teacher_roster')
+  if (lista.error || !lista.data) {
+    registrarFalha('do vínculo', lista.error)
+    return { tipo: 'erro' } as const
+  }
+  const aluno = comPeriodo(lista.data as Vinculo[]).find((v) => v.contract_id === contract.toLowerCase())
   if (!aluno) return { tipo: 'ausente' } as const
   if (!aluno.student_id) return { tipo: 'grupo', aluno } as const
 
@@ -56,7 +96,10 @@ export async function carregarFicha(client: SupabaseClient, contract: string) {
     client.from('study_plans').select('id, semester_no, level_snapshot')
       .eq('contract_id', contract).order('semester_no', { ascending: false }).limit(1).maybeSingle(),
   ])
-  if (resumo.error || planos.error) return { tipo: 'erro' } as const
+  if (resumo.error || planos.error) {
+    registrarFalha('do briefing ou do plano', resumo.error ?? planos.error)
+    return { tipo: 'erro' } as const
+  }
   const briefing = resumo.data
   const plan = planos.data
 
@@ -72,13 +115,20 @@ export async function carregarFicha(client: SupabaseClient, contract: string) {
         })
       : { data: null, error: null },
   ])
-  if (modulos.error || !modulos.data) return { tipo: 'erro' } as const
+  if (modulos.error || !modulos.data) {
+    registrarFalha('dos módulos', modulos.error)
+    return { tipo: 'erro' } as const
+  }
+  if (efetivo.error) registrarFalha('da atualização do briefing', efetivo.error)
   const itens = modulos.data
   const apontados = new Set<string>()
   if (itens.length) {
     const reports = await client.from('class_content_reports')
       .select('plan_item_id').in('plan_item_id', itens.map((i) => i.id))
-    if (reports.error || !reports.data) return { tipo: 'erro' } as const
+    if (reports.error || !reports.data) {
+      registrarFalha('dos apontamentos', reports.error)
+      return { tipo: 'erro' } as const
+    }
     for (const r of reports.data) if (r.plan_item_id) apontados.add(r.plan_item_id)
   }
 

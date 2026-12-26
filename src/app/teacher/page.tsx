@@ -89,6 +89,7 @@ export default async function TeacherPage({
     .maybeSingle()
 
   if (erroProfessora) {
+    console.error('[painel da professora · leitura da professora falhou]', erroProfessora.message)
     return (
       <main className="flex flex-col items-start gap-3">
         <p role="alert" className="text-base font-medium text-ink-900">Não foi possível carregar seu painel.</p>
@@ -579,9 +580,10 @@ export default async function TeacherPage({
                       <span className="flex min-w-0 flex-wrap items-center gap-2 font-semibold text-ink-900">
                         <span className="[overflow-wrap:anywhere]">{a.display_name}</span>
                         {a.level && <span className="text-sm font-medium text-ac-deep">{a.level}</span>}
-                        {a.status === 'paused' && <span className="text-sm font-medium text-ink-600">Em pausa</span>}
+                        {a.status === 'paused' && <span className="text-sm font-medium text-ink-900">Em pausa</span>}
+                        {a.periodo && <span className="w-full text-sm font-medium text-ink-900">{a.periodo}</span>}
                       </span>
-                      <span className="text-sm font-medium text-ink-600">
+                      <span className="text-sm font-medium text-ink-900">
                         {a.student_id ? (
                           <>
                             {a.briefingEnviado ? 'Briefing recebido' : 'Briefing pendente'}

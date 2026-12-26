@@ -7,8 +7,8 @@
 // (`availableSlots`) — e sem os horários que ENCOSTAM em reposição publicada
 // dela, que a RPC recusa (despublicar antes; migration 20261029000100).
 //
-// Horários semanais e aberturas pontuais, no relógio DELA (F3-D2), com
-// a hora do aluno ao lado quando o snapshot da aula a tem.
+// Horários no relógio DELA (F3-D2), com a hora do aluno ao lado quando o
+// snapshot da aula a tem.
 import Link from 'next/link'
 import { DateTime } from 'luxon'
 import { notFound, redirect } from 'next/navigation'
@@ -102,10 +102,7 @@ export default async function RemarcarProfessoraPage({
   // A sessão da professora lê a agenda e a antecedência. O cliente do
   // servidor atende a integração do calendário e a medida das janelas.
   const [grade, janelas] = await Promise.all([
-    availableSlots(supabase, createAdminClient(), teacher.id, {
-      durationMs: duracaoMs,
-      incluirAberturas: true,
-    }),
+    availableSlots(supabase, createAdminClient(), teacher.id, { durationMs: duracaoMs }),
     lerJanelasEMedida(supabase, teacher.id),
   ])
   if (grade.erro || !grade.dado || !janelas.ok) {

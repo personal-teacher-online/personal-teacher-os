@@ -55,8 +55,9 @@ export default async function PlanoDoAlunoPage({
       <div className="flex flex-wrap items-baseline gap-2">
         <h1 className="title-page text-ink-900 [overflow-wrap:anywhere]">{student.display_name}</h1>
         {student.level && <span className="text-base font-semibold text-ac-deep">{student.level}</span>}
-        {student.status === 'paused' && <span className="text-sm font-medium text-ink-600">Em pausa</span>}
+        {student.status === 'paused' && <span className="text-sm font-medium text-ink-900">Em pausa</span>}
       </div>
+      {student.periodo && <p className="text-sm font-medium text-ink-900">{student.periodo}</p>}
     </header>
   )
   if (ficha.tipo === 'grupo') {
