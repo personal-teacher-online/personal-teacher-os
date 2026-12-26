@@ -1,10 +1,10 @@
--- Extrato de reposição: a anotação da equipe (`makeup_ledger.note`) é lida só pela
--- administração, e as aulas marcadas com crédito saem de uma conta só, a mesma na
--- ficha e no portal.
+-- Extrato de reposição: a observação interna do lançamento (`makeup_ledger.note`) é
+-- lida só pela administração (ADR-053), e as aulas marcadas com crédito saem de uma
+-- conta só, a mesma na ficha e no portal.
 --
 --   1. A leitura direta de `makeup_ledger` pela API fica por coluna, sem `note`. A
 --      RLS continua delimitando as linhas.
---   2. admin_makeup_statement: o extrato com a anotação, para a administração.
+--   2. admin_makeup_statement: o extrato com a observação, para a administração.
 --   3. student_credit_statement: MESMA assinatura; `note` vem sempre nula. Saldo,
 --      ordem de consumo e congelamento não mudam.
 --   4. _reserved_lessons: as aulas marcadas com crédito. É a conta única de
@@ -38,9 +38,10 @@ grant select (
 ) on table public.makeup_ledger to authenticated;
 
 comment on column public.makeup_ledger.note is
-  'Motivo humano do lançamento (obrigatório no ajuste manual, M3-5). Anotação da '
-  'equipe: no app, só a administração a lê, por admin_makeup_statement. O portal não a '
-  'mostra, e a exportação dos dados do aluno diz que ela existe e não vai no arquivo.';
+  'Observação interna do lançamento: o motivo escrito pela equipe (obrigatório no ajuste '
+  'manual, M3-5) ou a frase do próprio sistema. Só a administração a lê, por '
+  'admin_makeup_statement: o portal não a mostra, e a exportação dos dados do aluno diz '
+  'que ela existe, sem o texto (ADR-053).';
 
 -- 2. O extrato da administração. `consumed_reason` é o motivo da baixa que usou o
 -- crédito, lido do ledger inteiro: a ficha mostra só os lançamentos mais recentes, e
