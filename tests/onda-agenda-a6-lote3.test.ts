@@ -139,7 +139,11 @@ describe('A6/L3 · o que a migration 20260730000300 apagou, apagou de verdade', 
   it('o predicado `congelado` do extrato perdeu a condição de nascimento', () => {
     for (const nome of ['student_credit_statement', 'student_credit_totals']) {
       const { corpo, origem } = definicaoDaFuncao(nome)
-      expect(origem, nome).toBe('20260730000300_a6_credito_congela_na_pausa.sql')
+      expect(origem, nome).toBe(
+        nome === 'student_credit_statement'
+          ? '20261218000200_reposicao_extrato_privado.sql'
+          : '20260730000300_a6_credito_congela_na_pausa.sql',
+      )
       expect(corpo, nome).not.toMatch(/rcriado\s*<\s*r\.pausa_criada_em/)
       // e o RESTO da régua fica, item por item
       expect(corpo, nome).toContain("r.cstatus = 'paused'")

@@ -1,6 +1,6 @@
 // F3 — Créditos visíveis (plano integrado v2, 18/07/2026): painel de
 // vencimentos (M3-2), extensão com motivo via _reissue (P6) e a leitura do
-// FIFO pelo aluno (M3-6/M2-2).
+// FIFO pelo aluno (M3-6/M2-2; quem lê o motivo do lançamento está no ADR-053).
 //
 // 27/07/2026 (revisão adversarial nº 6, migration 20260727000100): o
 // "reavivamento de vencidos" que este arquivo provava SAIU — ele inseria +1 sem

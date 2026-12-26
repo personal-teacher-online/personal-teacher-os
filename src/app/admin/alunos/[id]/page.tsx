@@ -1,28 +1,5 @@
-// N3 — FICHA DO ALUNO (Onda 1 · M3-2). A ficha velha (887 linhas de JSX com
-// doze queries no meio, seções empilhadas até o rodapé e painéis por `?painel=`
-// dentro de um `<aside>` caseiro) morre aqui.
-//
-// ANATOMIA (clonagem TutorBird, `mapeamento-tutorbird-2.md`, 3ª passada):
-//
-//   ← Alunos                                    ← trilha de volta
-//   Nome do aluno                               ← título da visão
-//   ┌───────────────┐ ┌──────────────────────────────────────────┐
-//   │ identidade    │ │ [Visão geral][Contrato][Créditos][…]     │  abas
-//   │ contrato      │ │                                          │
-//   │ créditos      │ │ pares rótulo/valor em grade com hairline │
-//   └───────────────┘ └──────────────────────────────────────────┘
-//        ESQUERDA                    card-contêiner à direita
-//
-// O ENDEREÇO é o mesmo de sempre (`/admin/alunos/[id]`): todo link salvo, todo
-// e-mail antigo e todo `?painel=…` continuam chegando — o painel agora também
-// escolhe a aba por baixo (`abaAtiva`).
-//
-// Zero query nesta página: quem lê é `src/data/admin/ficha.ts`.
-//
-// FEEDBACK: as actions desta tela ainda são as VELHAS, que voltam por
-// `?msg=…&n=…`. O `AvisoLegado` (M3-1) transforma o recado em toast do kit. A
-// tela nova não PRODUZ `?msg=` nenhum — ela só sabe ler o que a action manda.
-
+// Na aba Créditos, o saldo e o extrato ocupam a largura da ficha.
+// As outras abas mantêm a coluna de identidade e o resumo dos contratos.
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 
@@ -86,20 +63,23 @@ export default async function FichaDoAlunoPage({
       ? await lerRascunho(chaveDoCancelamentoDaFicha(sp.alvo))
       : undefined
 
+  const emCreditos = aba === 'creditos'
   const abas = ABAS.map((a) => ({
     label: ABA_ROTULO[a],
     href: enderecoDaFicha(ficha.id, { aba: a }),
     active: a === aba,
-    count:
-      a === 'contrato'
+    count: emCreditos
+      ? undefined
+      : a === 'contrato'
         ? ficha.contratos.length
         : a === 'creditos'
-          ? ficha.creditos.disponiveis
+          ? // Os de contrato pausado existem, só não dá para agendar agora.
+            ficha.creditos.disponiveis + ficha.creditos.parados
           : undefined,
   }))
 
   return (
-    <main className="view-enter flex flex-col gap-6">
+    <main className={`view-enter flex min-w-0 flex-col ${emCreditos ? 'gap-3' : 'gap-6'}`}>
       <AvisoLegado mensagem={sp.msg ?? ''} chave={sp.n} />
 
       <header className="flex flex-col gap-1">
@@ -112,21 +92,39 @@ export default async function FichaDoAlunoPage({
             <span aria-hidden>←</span> Alunos
           </Link>
         </nav>
-        <h2 className="title-page text-ink-900">{ficha.nome}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="title-page min-w-0 break-words text-ink-900">{ficha.nome}</h2>
+          {emCreditos && (
+            <Link href={enderecoDaFicha(ficha.id, { aba: 'visao' })} className="btn-ac-soft min-h-11">
+              Ver cadastro
+            </Link>
+          )}
+        </div>
+        {emCreditos && (
+          <p className="text-sm font-medium text-ink-900">
+            {[ficha.cidade, ficha.nivel].filter(Boolean).join(' · ')}
+          </p>
+        )}
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(300px,360px)_1fr]">
-        <ColunaDeIdentidade ficha={ficha} />
+      {emCreditos ? (
+        <>
+          <CardPanelTabs tabs={abas} className="gap-x-3 gap-y-0 px-0 [&_a]:px-0" />
+          <AbaCreditos ficha={ficha} />
+        </>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(300px,360px)_1fr]">
+          <ColunaDeIdentidade ficha={ficha} />
 
-        <CardPanel>
-          <CardPanelTabs tabs={abas} />
-          {aba === 'visao' && <AbaVisaoGeral ficha={ficha} />}
-          {aba === 'contrato' && <AbaContrato ficha={ficha} />}
-          {aba === 'creditos' && <AbaCreditos ficha={ficha} />}
-          {aba === 'briefing' && <AbaBriefing ficha={ficha} />}
-          {aba === 'historico' && <AbaHistorico ficha={ficha} />}
-        </CardPanel>
-      </div>
+          <CardPanel>
+            <CardPanelTabs tabs={abas} />
+            {aba === 'visao' && <AbaVisaoGeral ficha={ficha} />}
+            {aba === 'contrato' && <AbaContrato ficha={ficha} />}
+            {aba === 'briefing' && <AbaBriefing ficha={ficha} />}
+            {aba === 'historico' && <AbaHistorico ficha={ficha} />}
+          </CardPanel>
+        </div>
+      )}
 
       {painel && (
         <PaineisDaFicha ficha={ficha} painel={painel} alvo={sp.alvo} digitado={rascunho} />

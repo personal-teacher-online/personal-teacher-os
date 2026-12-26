@@ -236,16 +236,12 @@ export default async function PortalPage() {
               </Link>
             ))}
             <Link href="/portal/creditos" className="btn-ac-soft">
-              Como funciona
+              Ver créditos
             </Link>
           </div>
-          {/* O RÓTULO PROMETE O QUE A ROTA FAZ (revisão adversarial do P3):
-              "usar o crédito" soava como aproveitar o crédito na aula da semana.
-              O que a rota faz é marcar uma aula EXTRA num horário livre. */}
           {comSaldo.length > 0 && (
             <p className="text-sm text-ink-600">
-              Isso cria uma aula extra, num horário livre da professora. Para mudar o dia de uma aula
-              que já está marcada, use Remarcar na própria aula.
+              A reposição não mexe nas suas outras aulas. Para mudar uma aula já marcada, use Remarcar.
             </p>
           )}
         </Cartao>

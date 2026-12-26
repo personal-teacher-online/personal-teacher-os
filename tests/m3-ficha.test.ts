@@ -183,11 +183,7 @@ describe('o que getStudentFile lê (contra o banco local)', () => {
       admin.from('contracts').select('id, status').eq('student_id', comContrato.id).eq('status', 'ended'),
       admin.from('contract_pauses').select('contract_id, paused_on, resumed_on').in('contract_id', ids),
       admin
-        .from('makeup_ledger')
-        .select(
-          'id, contract_id, delta, reason, class_instance_id, expires_on, duration_min, consumes_ledger_id, note, created_at',
-        )
-        .in('contract_id', ids),
+        .rpc('admin_makeup_statement', { p_contract_ids: ids }),
       admin
         .from('briefings')
         .select('status, kolb_style, kolb_scores, answers, submitted_at')
@@ -752,7 +748,8 @@ function fichaFake(): FichaDoAluno {
     creditos: {
       disponiveis: 2,
       agendados: 1,
-      total: 3,
+      parados: 0,
+      suspensas: [],
       proximaValidade: '31/08/2026',
       tomDaValidade: 'ok',
       // A6/lote 3: contrato ATIVO — a validade corre, e a palavra continua
@@ -775,7 +772,7 @@ function fichaFake(): FichaDoAluno {
 }
 
 describe('as peças da ficha desenham', () => {
-  it('a coluna de identidade traz retrato, contrato e o trio de créditos', () => {
+  it('a coluna de identidade traz retrato, contrato e separa saldo de reservas', () => {
     const html = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: fichaFake() }))
     expect(html).toContain('Sabrina Marques')
     // avatar de iniciais, na medida da ficha (64px)
@@ -787,10 +784,10 @@ describe('as peças da ficha desenham', () => {
     // contrato ativo com horário fixo pelo slotLine
     expect(html).toContain('terça · 20:30–21:30')
     expect(html).toContain('R$ 120,00')
-    // trio Make-Up
-    expect(html).toContain('Disponíveis')
-    expect(html).toContain('Agendados')
-    expect(html).toContain('Total')
+    // somar as reservas ao saldo sugere que ainda podem ser gastas
+    expect(html).toContain('Para agendar')
+    expect(html).toContain('Agendadas')
+    expect(html).not.toContain('Total')
     expect(html).toContain('vale até 31/08/2026')
     // atalho para o pagador (a aba onde ele mora)
     expect(html).toContain('Ver pagador (Marcos Marques)')
@@ -818,6 +815,34 @@ describe('as peças da ficha desenham', () => {
     expect(html).toContain('contagem parada')
     expect(html).not.toContain('vale até 12/08/2026')
     expect(html).not.toContain('venceu 12/08/2026')
+  })
+
+  it('contrato pausado: a coluna mostra o que está parado e a data da aula suspensa', () => {
+    const base = fichaFake()
+    const pausada: FichaDoAluno = {
+      ...base,
+      creditos: {
+        ...base.creditos,
+        disponiveis: 0,
+        agendados: 0,
+        parados: 2,
+        suspensas: [
+          { id: 'aula-1', quando: 'qua. 13/08 às 15:00', horaDoAluno: null, passou: false },
+          { id: 'aula-2', quando: 'sex. 01/08 às 15:00', horaDoAluno: '20:00', passou: true },
+        ],
+      },
+    }
+    const html = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: pausada }))
+    expect(html).toMatch(/>2<\/span><span[^>]*>Em pausa</)
+    expect(html).toContain('2 aulas agendadas, suspensas pela pausa')
+    expect(html).toContain('qua. 13/08 às 15:00<')
+    expect(html).toContain('sex. 01/08 às 15:00 · 20:00 para o aluno · a data já passou')
+    // o que a retomada faz é dito em tinta de leitura, e nenhuma aula é dada como garantida
+    expect(html).toMatch(/<p class="text-ink-900">Confirme com o aluno na volta\.[^<]*o crédito dela não volta sozinho/)
+    // sem pausa, nada disso ocupa a tela
+    const ativa = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: base }))
+    expect(ativa).not.toContain('Em pausa')
+    expect(ativa).not.toContain('suspensa')
   })
 
   it('sem contrato, a coluna diz o que fazer em vez de mostrar um cartão vazio', () => {

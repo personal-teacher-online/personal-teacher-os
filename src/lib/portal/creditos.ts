@@ -34,10 +34,8 @@ export interface ContextoDaOrigem {
   em: string
   /** o dia da aula que originou o crédito, quando existe ("05/06") */
   aula?: string | null
-  /** o que a escola escreveu quando mexeu à mão */
-  nota?: string | null
   /**
-   * QUEM desmarcou a aula que gerou o crédito (`student_credit_statement`
+   * QUEM cancelou a aula que gerou o crédito (`student_credit_statement`
    * .origem_autor). `null`/ausente = o banco não sabe — e aí a frase não
    * escolhe culpado.
    */
@@ -48,7 +46,7 @@ export interface ContextoDaOrigem {
  * De onde veio este crédito, em uma frase.
  *
  * `earn_cancellation` é o caso comum. Desde a ADR-018 (18/07/2026) ele é
- * automático numa direção só — a escola desmarcou, o aluno ganhou —, e era assim
+ * automático numa direção só — a escola cancelou, o aluno ganhou —, e era assim
  * que esta função o traduzia: TODO `earn_cancellation` virava "porque a
  * professora precisou desmarcar".
  *
@@ -63,28 +61,32 @@ export interface ContextoDaOrigem {
  * Os demais motivos são exceção — saldo trazido de antes do portal, ajuste feito
  * por gente, e a devolução de um crédito que tinha sido usado numa reposição que
  * não aconteceu.
+ *
+ * Ajuste COM aula ligada é um crédito que mudou de prazo ou de contrato (validade
+ * estendida, renovação, retomada de pausa): o banco relança a linha e guarda a aula
+ * que deu origem a ele. A frase cita essa aula, para o crédito não parecer outro.
  */
 export function fraseDeOrigem(motivo: string, ctx: ContextoDaOrigem): string {
-  const { em, aula, nota, autor } = ctx
+  const { em, aula, autor } = ctx
   switch (motivo) {
     case 'earn_cancellation':
       if (autor === 'teacher')
         return aula
-          ? `Você ganhou em ${em} porque a professora precisou desmarcar a aula de ${aula}.`
-          : `Você ganhou em ${em} porque a professora precisou desmarcar uma aula.`
+          ? `Você ganhou em ${em} porque a professora precisou cancelar a aula de ${aula}.`
+          : `Você ganhou em ${em} porque a professora precisou cancelar uma aula.`
       if (autor === 'student')
         return aula
-          ? `Você ganhou em ${em} quando você desmarcou a aula de ${aula} com antecedência.`
-          : `Você ganhou em ${em} quando você desmarcou uma aula com antecedência.`
+          ? `Você ganhou em ${em} quando você cancelou a aula de ${aula} com antecedência.`
+          : `Você ganhou em ${em} quando você cancelou uma aula com antecedência.`
       return aula
-        ? `Você ganhou em ${em} quando a aula de ${aula} foi desmarcada.`
-        : `Você ganhou em ${em} quando uma aula foi desmarcada.`
+        ? `Você ganhou em ${em} quando a aula de ${aula} foi cancelada.`
+        : `Você ganhou em ${em} quando uma aula foi cancelada.`
     case 'initial_backlog':
       return `Crédito que você já tinha com a gente, trazido para o portal em ${em}.`
     case 'manual_adjust':
-      return nota
-        ? `A escola te deu esse crédito em ${em} — ${nota}.`
-        : `A escola te deu esse crédito em ${em}.`
+      return aula
+        ? `Crédito da escola em ${em}, referente à aula de ${aula}.`
+        : `Crédito da escola em ${em}.`
     case 'refund':
       return aula
         ? `Sua reposição de ${aula} não aconteceu, e o crédito voltou para você em ${em}.`

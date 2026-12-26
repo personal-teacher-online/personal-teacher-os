@@ -135,12 +135,19 @@ afterAll(async () => {
 })
 
 describe('caso 12: anon vê zero em qualquer tabela', () => {
-  it('TODAS as tabelas do schema public retornam vazio para anon', async () => {
+  it('nenhuma tabela do schema public expõe dados a anon', async () => {
     const tables = await sql`select tablename from pg_tables where schemaname = 'public'`
     expect(tables.length).toBeGreaterThanOrEqual(23)
     const anon = anonClient()
     for (const { tablename } of tables) {
       const { data, error } = await anon.from(tablename as string).select('*').limit(5)
+      if (tablename === 'makeup_ledger') {
+        // O extrato não concede leitura anônima, nem das colunas sem nota.
+        expect(error?.code).toBe('42501')
+        expect(data).toBeNull()
+        expect((await anon.from(tablename).select('id').limit(1)).error?.code).toBe('42501')
+        continue
+      }
       expect(error, `anon leu ${tablename}: ${error?.message}`).toBeNull()
       expect(data, `anon viu linhas de ${tablename}`).toEqual([])
     }

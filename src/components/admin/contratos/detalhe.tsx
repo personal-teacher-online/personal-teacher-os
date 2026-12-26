@@ -366,7 +366,6 @@ export function SecoesDoContrato({
       {/* ----------------------------------------------------------- créditos */}
       <SecaoEmCaixa
         titulo="Créditos"
-        apoio="Saldo derivado do ledger (Lei 2: lançamentos, nunca uma coluna de saldo). O ajuste manual vira lançamento auditado, com motivo obrigatório."
         acao={
           editavel ? <Lapis href={self({ painel: 'credito' })} rotulo="Ajustar" /> : undefined
         }

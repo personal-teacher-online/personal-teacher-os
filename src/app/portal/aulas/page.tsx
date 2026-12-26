@@ -77,6 +77,8 @@ export default async function AulasPage({
   const tz = aluno.dado?.ianaTz ?? 'America/Cuiaba'
   const aulas = proximas.dado
   const falhaNasProximas = aluno.erro || proximas.erro
+  // Crédito de reposição é da aula particular: quem só tem mentoria não tem o que ver lá.
+  const temParticular = creditos.erro || creditos.dado.length > 0 || pausa.dado
   const comSaldo = creditos.dado.filter((c) => c.balance > 0)
   const saldoTotal = comSaldo.reduce((n, c) => n + c.balance, 0)
 
@@ -96,9 +98,16 @@ export default async function AulasPage({
       {/* O recado da última ação não é mais lido aqui: quem o pinta é a moldura
           do portal (`RecadoDoPortal`, no layout) — assim ele aparece também nas
           rotas de gate, que era onde se perdia. */}
-      <header>
-        <h1 className="title-page text-ink-900">Suas aulas</h1>
-        <p className="mt-1 text-sm text-ink-600">Tudo no seu horário — {tzSuffix(tz)}.</p>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="title-page text-ink-900">Suas aulas</h1>
+          <p className="mt-1 text-sm text-ink-600">Tudo no seu horário — {tzSuffix(tz)}.</p>
+        </div>
+        {temParticular && (
+          <Link href="/portal/creditos" className="btn-ac-soft">
+            Ver créditos
+          </Link>
+        )}
       </header>
 
       {falhaNasProximas && <AvisoDeLeitura oQue="suas próximas aulas" />}
@@ -116,9 +125,6 @@ export default async function AulasPage({
             As aulas voltam na retomada, e seus créditos ficam congelados até lá — eles não vencem
             enquanto isso.
           </p>
-          <Link href="/portal/creditos" className="btn-ac-soft">
-            Ver seus créditos
-          </Link>
         </section>
       )}
 
@@ -183,13 +189,9 @@ export default async function AulasPage({
                 {comSaldo.length > 1 ? `Agendar reposição — ${c.teacherName ?? c.planName}` : 'Agendar reposição'}
               </Link>
             ))}
-            <Link href="/portal/creditos" className="btn-ac-soft">
-              Como funciona
-            </Link>
           </div>
           <p className="text-sm text-ink-600">
-            Isso cria uma aula extra, num horário livre da professora. Para mudar o dia de uma aula que já
-            está marcada, use Remarcar na própria aula.
+            A reposição não mexe nas suas outras aulas. Para mudar uma aula já marcada, use Remarcar.
           </p>
         </section>
       )}
