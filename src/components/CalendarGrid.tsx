@@ -153,8 +153,8 @@ interface Props {
 }
 
 const HOUR_PX = 64 // item 14.8: linha de hora mais alta (nomes completos, blocos legíveis)
-/** Espaço que uma janela da grade pede abaixo do bloco. A mais alta, a do casal em dois fusos, mede 178 px. */
-const ALTURA_DA_JANELA = 200
+/** Espaço que uma janela da grade pede abaixo do bloco: a do casal em dois fusos mede 178 px, e nome comprido quebra em mais linhas. */
+const ALTURA_DA_JANELA = 240
 const WEEKDAYS_SHORT = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'] // item 14.2: semana na segunda
 
 interface Placed {

@@ -56,11 +56,13 @@ describe('a janela da aula abre para dentro da grade', () => {
   })
 
   it('perto do fim da grade, a janela abre para cima, no computador e no celular', () => {
-    const { computador, celular } = lados([aula('cedo', 0, '08:00'), aula('tarde', 0, '17:00'), aula('última', 0, '22:15')])
+    const { computador, celular } = lados(['08:00', '17:00', '18:45', '22:15'].map((hora) => aula(hora, 0, hora)))
     for (const tela of [computador, celular]) {
-      expect(tela('janela de cedo')![1]).toBe('baixo')
-      expect(tela('janela de tarde')![1]).toBe('baixo')
-      expect(tela('janela de última')![1]).toBe('cima')
+      expect(tela('janela de 08:00')![1]).toBe('baixo')
+      expect(tela('janela de 17:00')![1]).toBe('baixo')
+      // Sobram 226 px até o fim da grade: a do casal caberia, com nomes compridos não.
+      expect(tela('janela de 18:45')![1]).toBe('cima')
+      expect(tela('janela de 22:15')![1]).toBe('cima')
     }
   })
 
