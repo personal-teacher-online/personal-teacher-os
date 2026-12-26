@@ -12,8 +12,11 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+import ForaDaLista from '@/app/teacher/not-found'
 import {
   carregarRemarcacao, horaDosAlunos, impedimentoDaTroca, lerDetalhesDasAulas, lerJanelasEMedida, semEncostoEmJanela,
 } from '@/data/teacher/remarcar'
@@ -231,6 +234,16 @@ describe('a tela de remarcar não oferece o que a RPC recusa: horário que encos
     expect(await lerJanelasEMedida(falhouMedida.client, 't1')).toEqual({ ok: false })
     expect(spy).toHaveBeenCalledTimes(2)
     spy.mockRestore()
+  })
+})
+
+describe('aluno ou aula que não está mais com ela (404 da ficha e da remarcação)', () => {
+  it('a tela diz o que pode ter havido e leva de volta às duas listas', () => {
+    const html = renderToStaticMarkup(createElement(ForaDaLista))
+    expect(html).toContain('Este aluno ou esta aula não está na sua lista.')
+    expect(html).toContain('pausado ou encerrado')
+    expect(html).toMatch(/<a [^>]*href="\/teacher\?aba=alunos"[^>]*>Seus alunos/)
+    expect(html).toMatch(/<a [^>]*href="\/teacher\?aba=aulas"[^>]*>Suas aulas/)
   })
 })
 
