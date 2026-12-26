@@ -7,15 +7,15 @@
 // em curso, este componente pede. É o par do `SoltarEnvio`, que faz o mesmo no envio
 // de formulário. A medição está no adendo do ADR-030.
 //
-// Uso: dentro do `<Link>`, porque `useLinkStatus` só enxerga o link que o contém.
-// Não desenha nada.
-import { useEffect } from 'react'
-import { useLinkStatus } from 'next/link'
+// Uso: importar daqui o `Link`, no lugar do `next/link`. A peça vai dentro dele, porque
+// `useLinkStatus` só enxerga o link que o contém. Não desenha nada.
+import NextLink, { useLinkStatus } from 'next/link'
+import { useEffect, type ComponentProps } from 'react'
 
 import { pedirRender } from '@/components/ClickFeedback'
 import { RITMO_DO_ENVIO_MS } from '@/components/kit/SoltarEnvio'
 
-export function SoltarNavegacao() {
+function SoltarNavegacao() {
   const { pending } = useLinkStatus()
 
   useEffect(() => {
@@ -25,4 +25,13 @@ export function SoltarNavegacao() {
   }, [pending])
 
   return null
+}
+
+export function Link({ children, ...props }: ComponentProps<typeof NextLink>) {
+  return (
+    <NextLink {...props}>
+      {children}
+      <SoltarNavegacao />
+    </NextLink>
+  )
 }

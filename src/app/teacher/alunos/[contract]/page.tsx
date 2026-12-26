@@ -2,7 +2,6 @@
 // briefing resumido (estilo Kolb + interesses), módulos da trilha com a
 // personalização dela, sugestões da IA para aceitar/editar, e a aula da
 // Flexge de cada módulo. A lista de vínculos vem de teacher_roster.
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { carregarFicha } from '@/data/teacher/alunos'
 import { createClient } from '@/lib/supabase/server'
@@ -12,6 +11,7 @@ import { FlexgeLessonPicker } from '@/components/FlexgeLessonPicker'
 import { ManterDigitado } from '@/components/kit/ManterDigitado'
 import { PainelDeUrl } from '@/components/kit/painel-de-url'
 import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
+import { Link } from '@/components/kit/SoltarNavegacao'
 import { btnBrand, btnInk, input, Card, Field, SectionTitle } from '@/components/ui'
 import { generateStudyPlanAction, suggestPlanAction, updatePlanItemAction } from '../../actions'
 

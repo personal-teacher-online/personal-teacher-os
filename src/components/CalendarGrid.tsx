@@ -96,7 +96,7 @@
 //
 // Lei 1: Luxon SÓ formata/particiona para exibição — os instantes chegam em UTC.
 import type { ReactNode } from 'react'
-import Link from 'next/link'
+import { Link } from '@/components/kit/SoltarNavegacao'
 import { DateTime } from 'luxon'
 import { TEACHER_FILL, TEACHER_TINT, TEACHER_TEXT, TEACHER_BORDER, TEACHER_EDGE } from '@/components/ui'
 

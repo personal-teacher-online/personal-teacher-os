@@ -9,7 +9,6 @@
 //
 // Horários no relógio DELA (F3-D2), com a hora de cada aluno ao lado quando
 // for diferente, no fuso do cadastro dele (o mesmo do e-mail).
-import Link from 'next/link'
 import { DateTime } from 'luxon'
 import { notFound, redirect } from 'next/navigation'
 
@@ -25,7 +24,7 @@ import {
   semEncostoEmJanela,
 } from '@/data/teacher/remarcar'
 import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
-import { SoltarNavegacao } from '@/components/kit/SoltarNavegacao'
+import { Link } from '@/components/kit/SoltarNavegacao'
 import { btnInk, input, Card } from '@/components/ui'
 import { rescheduleOwnClassAction } from '../../actions'
 
@@ -198,7 +197,6 @@ export default async function RemarcarProfessoraPage({
           </form>
           <Link href={`/teacher/remarcar/${aula.id}`} className="btn-ac-soft self-center">
             Escolher outro horário
-            <SoltarNavegacao />
           </Link>
         </Card>
       ) : slots.length === 0 ? (
@@ -231,7 +229,6 @@ export default async function RemarcarProfessoraPage({
                         className="btn-ac-soft tabular-nums"
                       >
                         {DateTime.fromISO(s.startsAtUtc).setZone(tz).toFormat('HH:mm')}
-                        <SoltarNavegacao />
                       </Link>
                     </li>
                   ))}

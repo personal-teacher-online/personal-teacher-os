@@ -5,16 +5,16 @@
 // o `ClickFeedback` só soltaria o formulário na troca de endereço ou aos 12 s. O
 // `SoltarNavegacao` faz o mesmo no clique de um link, e o `ManterDigitado` guarda o texto
 // quando a gravação é recusada. Quem não os monta continua como nas outras telas do portal.
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, createElement as h, Fragment, Profiler } from 'react'
+import { act, createElement as h, Fragment, Profiler, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ClickFeedback } from '@/components/ClickFeedback'
 import { ManterDigitado } from '@/components/kit/ManterDigitado'
 import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
-import { SoltarNavegacao } from '@/components/kit/SoltarNavegacao'
+import { Link } from '@/components/kit/SoltarNavegacao'
 
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -24,7 +24,10 @@ vi.mock('next/navigation', () => ({
 }))
 
 let navegando = false
-vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: navegando }) }))
+vi.mock('next/link', () => ({
+  default: (props: ComponentProps<'a'>) => h('a', props),
+  useLinkStatus: () => ({ pending: navegando }),
+}))
 
 let raiz: Root
 let caixa: HTMLDivElement
@@ -161,7 +164,7 @@ describe('SoltarNavegacao — o clique num link que abre outra tela', () => {
     let renders = 0
     const cena = () => h(Fragment, null,
       h(Profiler, { id: 'casca', onRender: () => { renders++ } }, h(ClickFeedback)),
-      h('a', { href: '/teacher/remarcar/1' }, 'remarcar', h(SoltarNavegacao)))
+      h(Link, { href: '/teacher/alunos/1' }, 'Abrir'))
     caixa = document.createElement('div')
     document.body.appendChild(caixa)
     raiz = createRoot(caixa)
@@ -183,9 +186,17 @@ describe('SoltarNavegacao — o clique num link que abre outra tela', () => {
     }
   })
 
-  it('os três links da remarcação o montam', () => {
-    expect(fonte('.')).toMatch(/remarcar\n\s*<SoltarNavegacao \/>/)
-    expect(fonte('remarcar/[instance]').match(/<SoltarNavegacao \/>/g)).toHaveLength(2)
+  it('todo link do painel da professora o leva dentro', () => {
+    const raiz = path.resolve(__dirname, '../src')
+    const telas = readdirSync(path.join(raiz, 'app/teacher'), { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.tsx')).map((f) => `app/teacher/${f}`)
+    expect(telas.length).toBeGreaterThanOrEqual(4)
+    for (const tela of [...telas, 'components/CalendarGrid.tsx']) {
+      const codigo = readFileSync(path.join(raiz, tela), 'utf8')
+      expect(codigo, tela).not.toMatch(/['"]next\/link['"]/)
+      // O "fechar" do painel lateral mora em `ui.tsx`, dividido com a administração.
+      for (const painel of codigo.match(/<SidePanel\b[^>]*>/g) ?? []) expect(painel, tela).toContain('Link={Link}')
+    }
   })
 })
 
