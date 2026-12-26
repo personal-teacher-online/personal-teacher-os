@@ -7,34 +7,32 @@
 // (`availableSlots`) — e sem os horários que ENCOSTAM em reposição publicada
 // dela, que a RPC recusa (despublicar antes; migration 20261029000100).
 //
-// A lista de horários é a mesma que o aluno vê, no relógio DELA (F3-D2), com
+// Horários semanais e aberturas pontuais, no relógio DELA (F3-D2), com
 // a hora do aluno ao lado quando o snapshot da aula a tem.
 import Link from 'next/link'
 import { DateTime } from 'luxon'
 import { notFound, redirect } from 'next/navigation'
 
-import { fmtLocal, tzSuffix } from '@/lib/format'
+import { fmtLocal, fmtStudentLocal, tzSuffix } from '@/lib/format'
 import { availableSlots } from '@/lib/portal/computed-slots'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { carregarRemarcacao, lerJanelasEMedida, semEncostoEmJanela } from '@/data/teacher/remarcar'
-import { btnInk, chipOff, inputSm, Card, Field } from '@/components/ui'
+import { btnInk, input, Card } from '@/components/ui'
 import { rescheduleOwnClassAction } from '../../actions'
 
 export const metadata = { title: 'Remarcar aula — Painel da professora' }
 
-/** "2026-07-28 20:00 Europe/Lisbon" → "20:00 (horário de Lisboa)". */
-function humanSnapshot(snapshot: string | null): string | null {
-  const m = (snapshot ?? '').match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?::\d{2})? (.+)$/)
-  if (!m) return null
-  return `${m[2]} (${tzSuffix(m[3])})`
+function fusoDoAluno(snapshot: string | null): string | null {
+  const zona = snapshot?.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})? (.+)$/)?.[1]
+  return zona && DateTime.now().setZone(zona).isValid ? zona : null
 }
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex flex-col gap-4">
+    <main className="mx-auto flex max-w-3xl flex-col gap-4">
       <header>
-        <Link href="/teacher?aba=aulas" className="text-sm font-semibold text-brand-700 hover:underline">
+        <Link href="/teacher?aba=aulas" className="btn-ac-soft">
           ← Suas aulas
         </Link>
         <h1 className="mt-1 font-display text-2xl font-bold text-ink-900">Remarcar aula</h1>
@@ -75,7 +73,7 @@ export default async function RemarcarProfessoraPage({
       <Moldura>
         <Card className="p-6">
           <p className="text-base font-semibold text-ink-900">Não consegui abrir esta aula agora.</p>
-          <p className="mt-1 text-sm text-ink-600">Tente de novo em instantes. Nada foi alterado.</p>
+          <a href={`/teacher/remarcar/${encodeURIComponent(instance)}`} className="btn-ac-soft mt-3">Tentar de novo</a>
         </Card>
       </Moldura>
     )
@@ -101,31 +99,23 @@ export default async function RemarcarProfessoraPage({
   const duracaoMs = Math.max(15 * 60_000, Date.parse(aula.ends_at_utc) - Date.parse(aula.starts_at_utc))
   const duracaoMin = Math.round(duracaoMs / 60_000)
 
-  // As cinco leituras da grade saem pelo service client: a POSSE já foi provada
-  // pela view acima, e a sessão da professora não tem SELECT em todas as tabelas
-  // que a grade cruza. Nada aqui grava; quem decide continua sendo a RPC.
-  const admin = createAdminClient()
-  const grade = await availableSlots(admin, admin, teacher.id, { durationMs: duracaoMs })
-  if (grade.erro || !grade.dado) {
+  // A sessão da professora lê a agenda e a antecedência. O cliente do
+  // servidor atende a integração do calendário e a medida das janelas.
+  const [grade, janelas] = await Promise.all([
+    availableSlots(supabase, createAdminClient(), teacher.id, {
+      durationMs: duracaoMs,
+      incluirAberturas: true,
+    }),
+    lerJanelasEMedida(supabase, teacher.id),
+  ])
+  if (grade.erro || !grade.dado || !janelas.ok) {
     return (
       <Moldura>
-        <Card className="p-6">
-          <p className="text-base font-semibold text-ink-900">Não consegui ler seus horários livres agora.</p>
-          <p className="mt-1 text-sm text-ink-600">Tente de novo em instantes. Nada foi alterado.</p>
-        </Card>
-      </Moldura>
-    )
-  }
-  // Sem os horários que encostam em reposição publicada: a RPC os recusa
-  // (despublicar antes), com a medida que o próprio banco calcula. Quem decide
-  // segue sendo a RPC — a tela só evita oferecer o que ela recusaria.
-  const janelas = await lerJanelasEMedida(admin, teacher.id)
-  if (!janelas.ok) {
-    return (
-      <Moldura>
-        <Card className="p-6">
-          <p className="text-base font-semibold text-ink-900">Não consegui ler seus horários livres agora.</p>
-          <p className="mt-1 text-sm text-ink-600">Tente de novo em instantes. Nada foi alterado.</p>
+        <Card className="flex flex-col items-start gap-3 p-6">
+          <p role="alert" className="text-base font-semibold text-ink-900">
+            Não foi possível carregar os horários livres. A aula continua marcada.
+          </p>
+          <a href={`/teacher/remarcar/${aula.id}`} className="btn-ac-soft">Tentar de novo</a>
         </Card>
       </Moldura>
     )
@@ -134,49 +124,58 @@ export default async function RemarcarProfessoraPage({
   const googleDegraded = grade.dado.googleDegraded
   const escolhida = escolha ? slots.find((s) => s.key === escolha) : undefined
   const dias = [...new Set(slots.map((s) => DateTime.fromISO(s.startsAtUtc).setZone(tz).toFormat('yyyy-LL-dd')))]
-  const horaDoAluno = humanSnapshot(aula.local_time_snapshot)
+  const fuso = fusoDoAluno(aula.local_time_snapshot)
 
   return (
     <Moldura>
       <Card className="flex flex-col gap-1 p-5">
-        <span className="text-sm text-ink-600">Aula de agora</span>
+        <p className="text-base font-semibold text-ink-900">{aula.student_label ?? 'Aula'} · {duracaoMin} min</p>
+        <p className="mt-1 text-sm text-ink-600">Aula atual · {tzSuffix(tz)}</p>
         <p className="text-base font-semibold text-ink-900 first-letter:uppercase">{fmtLocal(aula.starts_at_utc, tz)}</p>
-        <p className="text-sm text-ink-900">
-          {aula.student_label ?? '—'} · {duracaoMin} min · {tzSuffix(tz)}
-          {horaDoAluno && <span className="text-ink-600"> · aluno: {horaDoAluno}</span>}
-        </p>
+        {fuso && fuso !== tz && (
+          <p className="text-sm font-medium text-ink-900">Aluno: {fmtStudentLocal(aula.starts_at_utc, fuso)}</p>
+        )}
         <p className="mt-2 text-sm font-medium text-ink-900">
-          A mudança parte da escola: <strong>nada é descontado do aluno</strong>. Ele é avisado por e-mail e
-          WhatsApp, e a administração recebe o seu motivo.
+          A troca pela escola não usa crédito nem remarcação do aluno.
         </p>
       </Card>
 
+      {googleDegraded && (
+        <p role="alert" className="text-sm font-medium text-warn-700">
+          Google Agenda indisponível. Confira se há conflito antes de confirmar.
+        </p>
+      )}
+      {escolha && !escolhida && (
+        <p role="alert" className="text-sm font-medium text-warn-700">
+          O horário escolhido não está mais disponível. A aula continua marcada.
+        </p>
+      )}
+
       {escolhida ? (
         <Card className="flex flex-col gap-4 p-5">
-          <h2 className="font-display text-base font-bold text-ink-900">Confira antes de confirmar</h2>
           <div className="flex flex-col gap-1">
-            <p className="text-sm text-ink-600">
-              De: <span className="font-medium text-ink-900 first-letter:uppercase">{fmtLocal(aula.starts_at_utc, tz)}</span>
+            <h2 className="text-sm text-ink-600">Novo horário · {tzSuffix(tz)}</h2>
+            <p className="text-base font-semibold text-ink-900 first-letter:uppercase">
+              {fmtLocal(escolhida.startsAtUtc, tz)}
             </p>
-            <p className="text-sm text-ink-600">
-              Para:{' '}
-              <span className="font-semibold text-ink-900 first-letter:uppercase">{fmtLocal(escolhida.startsAtUtc, tz)}</span>{' '}
-              ({tzSuffix(tz)})
-            </p>
+            {fuso && fuso !== tz && (
+              <p className="text-sm font-medium text-ink-900">Aluno: {fmtStudentLocal(escolhida.startsAtUtc, fuso)}</p>
+            )}
           </div>
           <form action={rescheduleOwnClassAction} className="flex flex-col gap-3">
             <input type="hidden" name="instance_id" value={aula.id} />
             <input type="hidden" name="starts_at_utc" value={escolhida.startsAtUtc} />
             {googleDegraded && <input type="hidden" name="google_degraded" value="1" />}
-            <Field label="Motivo (obrigatório — vai para a administração, não para o aluno)">
-              <textarea name="reason" required minLength={3} maxLength={500} rows={3} className={inputSm} />
-            </Field>
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink-900">
+              Motivo para a administração (obrigatório)
+              <textarea name="reason" required minLength={3} maxLength={500} rows={3} className={`${input} text-base`} />
+            </label>
             <button type="submit" className={btnInk}>
               Confirmar remarcação
             </button>
           </form>
-          <Link href={`/teacher/remarcar/${aula.id}`} className={`${chipOff} self-center`}>
-            ← escolher outro horário
+          <Link href={`/teacher/remarcar/${aula.id}`} className="btn-ac-soft self-center">
+            Escolher outro horário
           </Link>
         </Card>
       ) : slots.length === 0 ? (
@@ -185,8 +184,7 @@ export default async function RemarcarProfessoraPage({
             Nenhum horário livre nas próximas 2 semanas.
           </p>
           <p className="max-w-md text-sm text-ink-600">
-            A grade nasce da sua disponibilidade semanal e das aberturas — sem bloqueios, sem aula marcada e sem
-            compromisso do Google. Abra um horário na sua agenda e volte aqui.
+            Confira a disponibilidade semanal e os bloqueios da sua agenda.
           </p>
           <Link href="/teacher?painel=janelas" className={btnInk}>
             Ver minha disponibilidade
@@ -195,11 +193,6 @@ export default async function RemarcarProfessoraPage({
       ) : (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-base font-bold text-ink-900">Escolha o novo horário</h2>
-          {googleDegraded && (
-            <p className="text-sm text-ink-600">
-              Não consegui ler sua agenda do Google agora — confira lá antes de confirmar.
-            </p>
-          )}
           {dias.map((dia) => (
             <Card key={dia} className="flex flex-col gap-3 p-4">
               <p className="text-sm font-medium text-ink-900 first-letter:uppercase">
@@ -212,7 +205,7 @@ export default async function RemarcarProfessoraPage({
                     <li key={s.key}>
                       <Link
                         href={`/teacher/remarcar/${aula.id}?escolha=${encodeURIComponent(s.key)}`}
-                        className={`${chipOff} tabular-nums`}
+                        className="btn-ac-soft tabular-nums"
                       >
                         {DateTime.fromISO(s.startsAtUtc).setZone(tz).toFormat('HH:mm')}
                       </Link>

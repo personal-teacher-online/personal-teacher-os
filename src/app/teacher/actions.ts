@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh, revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { sendRescheduleEmails } from '@/lib/email/notify'
 import { sendEmailWithOutcome } from '@/lib/email/send'
@@ -248,17 +249,20 @@ export async function removeBlockAction(formData: FormData) {
 // aqui (não é RPC) antes de tocar o banco com o admin client.
 // ---------------------------------------------------------------------------
 
-async function planBack(contract: string, msg: string): Promise<never> {
+// Operações na própria ficha precisam atualizar a tela mesmo quando a URL
+// não muda. Só o editor com ?modulo precisa navegar de volta ao encerrar.
+async function atualizarFicha(msg: string) {
   await gravarFlash(msg)
-  redirect(ID_DE_AULA.test(contract) ? `/teacher/alunos/${contract}` : '/teacher')
+  refresh()
 }
 
 export async function generateStudyPlanAction(formData: FormData) {
   const contract = String(formData.get('contract_id') ?? '')
   const supabase = await createClient()
   const { error } = await supabase.rpc('generate_study_plan', { p_contract: contract })
-  if (error) return planBack(contract, recusaParaTela(error, 'Falha ao gerar o plano'))
-  return planBack(contract, 'Plano do semestre pronto — personalize os módulos. ✓')
+  if (error) return atualizarFicha(recusaParaTela(error, 'Falha ao gerar o plano'))
+  revalidatePath('/teacher')
+  return atualizarFicha('Plano do semestre criado.')
 }
 
 export async function updatePlanItemAction(formData: FormData) {
@@ -271,8 +275,11 @@ export async function updatePlanItemAction(formData: FormData) {
     p_flexge_lesson_id: String(formData.get('flexge_lesson_id') ?? '') || null,
     p_flexge_lesson_href: String(formData.get('flexge_lesson_href') ?? '') || null,
   })
-  if (error) return planBack(contract, recusaParaTela(error, 'Falha ao salvar o módulo'))
-  return planBack(contract, 'Módulo atualizado. ✓')
+  if (error) return atualizarFicha(recusaParaTela(error, 'Falha ao salvar o módulo'))
+  if (formData.get('editor') !== '1' || !ID_DE_AULA.test(contract)) return atualizarFicha('Módulo atualizado.')
+  await gravarFlash('Módulo atualizado.')
+  revalidatePath(`/teacher/alunos/${contract}`)
+  redirect(`/teacher/alunos/${contract}`)
 }
 
 export async function suggestPlanAction(formData: FormData) {
@@ -283,22 +290,24 @@ export async function suggestPlanAction(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  // posse: professora do contrato OU admin (mesma régua das RPCs do plano);
-  // papel do JWT (app_metadata — Lei 4), posse pelo helper do banco
-  const role = (user.app_metadata as { role?: string } | null)?.role
-  const { data: ok } = await supabase.rpc('_is_teacher_of_contract', { p_contract: contract })
-  if (!ok && role !== 'admin') return planBack(contract, 'Falha: apenas a professora do aluno (ou a admin).')
+  // Só a ficha vinculada e um plano dela podem seguir para o cliente do servidor.
+  const [vinculo, plano] = await Promise.all([
+    supabase.rpc('teacher_roster', { p_contract: contract }).maybeSingle<{ student_id: string | null }>(),
+    supabase.from('study_plans').select('id').eq('contract_id', contract).eq('id', planId).maybeSingle(),
+  ])
+  if (vinculo.error || plano.error || !vinculo.data?.student_id || !plano.data) {
+    return atualizarFicha('Não foi possível confirmar o plano desta ficha. Reabra a ficha e tente de novo.')
+  }
 
-  // O redirect fica FORA do try: ele lança, e o catch o engoliria.
   let n: number
   try {
     const { suggestStudyPlan } = await import('@/lib/ai/study-plan')
-    n = await suggestStudyPlan(createAdminClient(), planId)
+    n = await suggestStudyPlan(createAdminClient(), plano.data.id)
   } catch (err) {
     console.error('[professora · sugestão do plano falhou]', err)
-    return planBack(contract, 'Falha ao sugerir: não consegui gerar as sugestões agora. Nada foi alterado — tente de novo.')
+    return atualizarFicha('Não foi possível gerar as sugestões. Tente de novo.')
   }
-  return planBack(contract, `Sugestões prontas para ${n} módulos — revise e aplique as que gostar. ✓`)
+  return atualizarFicha(`Sugestões prontas para ${n} módulos.`)
 }
 
 export async function reportClassContentAction(formData: FormData) {
@@ -441,6 +450,8 @@ export async function rescheduleOwnClassAction(formData: FormData) {
   await despacharAgora()
   await espelharGoogleDaAula(String(newId))
 
+  revalidatePath('/teacher')
+  revalidatePath(`/teacher/remarcar/${instanceId}`)
   await aulasBack(
     emailFalhou || emailsOk === 0
       ? 'Aula remarcada. ⚠️ O e-mail ao aluno não saiu — avise-o por outro canal. A administração recebe o seu motivo.'

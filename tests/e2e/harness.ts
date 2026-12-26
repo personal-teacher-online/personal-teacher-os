@@ -106,6 +106,13 @@ async function contextoDe(
   return { ctx, page }
 }
 
+export function contextoProfessora(
+  browser: Browser,
+  opcoes: Parameters<Browser['newContext']>[0] = {},
+) {
+  return contextoDe(browser, 'professora', '/teacher', '/teacher', opcoes)
+}
+
 /** Contexto JÁ LOGADO como admin (Onda 1). */
 export async function contextoAdmin(
   browser: Browser,

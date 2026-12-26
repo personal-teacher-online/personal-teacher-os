@@ -117,17 +117,17 @@ export interface JanelasEMedida {
 }
 
 export async function lerJanelasEMedida(
-  admin: SupabaseClient,
+  supabase: SupabaseClient,
   teacherId: string,
 ): Promise<{ ok: true; dado: JanelasEMedida } | { ok: false }> {
   const [janelas, medida] = await Promise.all([
-    admin
+    supabase
       .from('reschedule_windows')
       .select('starts_at_utc')
       .eq('teacher_id', teacherId)
       .eq('state', 'publicada')
       .gt('starts_at_utc', new Date().toISOString()),
-    admin.rpc('teacher_window_span_min', { p_teacher: teacherId }),
+    supabase.rpc('teacher_window_span_min', { p_teacher: teacherId }),
   ])
   if (janelas.error) {
     console.error('[remarcar · leitura das janelas falhou]', janelas.error.message)

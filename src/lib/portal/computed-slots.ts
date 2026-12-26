@@ -85,6 +85,8 @@ export async function availableSlots(
     durationMs: number
     /** o "furar antecedência" do admin — o aluno nunca o liga (S1) */
     bypassLead?: boolean
+    /** A professora também pode mover a aula para uma abertura pontual da agenda. */
+    incluirAberturas?: boolean
   },
 ): Promise<OfferReading> {
   const now = DateTime.utc()
@@ -179,6 +181,21 @@ export async function availableSlots(
 
   // 2) grade computada da agenda semanal (Lei 1 via Luxon, dia a dia)
   const computados: OfferedSlot[] = []
+  function adicionarFaixa(inicio: DateTime, fim: DateTime) {
+    // Uma abertura pode ter começado antes da quinzena. Preserve o passo
+    // da grade a partir do início original, inclusive em dias de mudança de fuso.
+    const passos = Math.max(0, Math.floor(now.diff(inicio, 'minutes').minutes / GRID_MIN))
+    const limite = Math.min(fim.toMillis(), horizon.toMillis())
+    const primeiro = inicio.plus({ minutes: passos * GRID_MIN })
+    for (let t = primeiro; t.toMillis() + durMs <= limite; t = t.plus({ minutes: GRID_MIN })) {
+      const iso = t.toUTC().toISO()!
+      if (byInstant.has(iso) || !fits(t.toMillis())) continue
+      const slot = { key: `t${iso}`, startsAtUtc: iso, windowId: null }
+      byInstant.set(iso, slot)
+      computados.push(slot)
+    }
+  }
+
   for (const row of weekly ?? []) {
     for (let d = 0; d <= HORIZON_DAYS; d++) {
       const day = DateTime.now().setZone(row.iana_tz).startOf('day').plus({ days: d })
@@ -187,14 +204,13 @@ export async function availableSlots(
       const [eh, em] = String(row.end_local).split(':').map(Number)
       const winStart = day.set({ hour: sh, minute: sm })
       const winEnd = day.set({ hour: eh, minute: em })
-      for (let t = winStart; t.plus({ milliseconds: durMs }) <= winEnd; t = t.plus({ minutes: GRID_MIN })) {
-        const iso = t.toUTC().toISO()!
-        if (byInstant.has(iso)) continue
-        if (fits(t.toMillis())) {
-          const slot = { key: `t${iso}`, startsAtUtc: iso, windowId: null }
-          byInstant.set(iso, slot)
-          computados.push(slot)
-        }
+      adicionarFaixa(winStart, winEnd)
+    }
+  }
+  if (opts.incluirAberturas) {
+    for (const e of exceptions ?? []) {
+      if (e.kind === 'open') {
+        adicionarFaixa(DateTime.fromISO(e.starts_at_utc, { zone: 'utc' }), DateTime.fromISO(e.ends_at_utc, { zone: 'utc' }))
       }
     }
   }
