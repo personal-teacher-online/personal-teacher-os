@@ -410,10 +410,10 @@ const PAGO = new Set(['received', 'confirmed', 'received_in_cash'])
 
 /** S4 — teto do extrato de créditos. O ledger é append-only e cresce para
  *  sempre; a ficha mostra os mais recentes e DIZ quando cortou (nada de tela
- *  que afirma um extrato completo que não é). Nenhum número derivado depende
- *  deste corte: saldo vem do banco, "agendados" tem consulta própria, e o
- *  débito que consome um crédito é sempre MAIS NOVO que ele — logo, se o
- *  crédito está na janela, o consumo dele também está. */
+ *  que afirma um extrato completo que não é). Nada do que a tela diz depende
+ *  deste corte: saldo e aulas marcadas têm consulta própria, e o motivo da
+ *  baixa de cada crédito vem do banco com a linha dele (`consumed_reason`),
+ *  porque a baixa pode ter data anterior à do crédito e cair fora da janela. */
 const LIMITE_DO_EXTRATO = 100
 
 const TEMA_AVULSO: Record<string, string> = {
@@ -468,7 +468,8 @@ interface LinhaDoLedger {
   class_instance_id: string | null
   expires_on: string | null
   duration_min: number | null
-  consumes_ledger_id: number | null
+  /** motivo da baixa que usou este crédito; `null` sem baixa ligada a ele */
+  consumed_reason: string | null
   extended: boolean
   note: string | null
   created_at: string
@@ -885,8 +886,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
 
   const vivos: CreditoVivo[] = []
   /** todo crédito ainda NÃO consumido (vivo ou vencido, de contrato vivo ou
-   *  encerrado) — é o que o extrato usa para não chamar de "substituído" o que
-   *  está de pé. */
+   *  encerrado): no extrato, só o que está fora daqui aparece como usado. */
   const naFila = new Set<number>()
   for (const { c, r } of filas) {
     const linhas = (exigir('a fila de créditos', r) ?? []) as {
@@ -954,12 +954,6 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     ? 'muted'
     : proximoVivo.situacao === 'vencendo' ? 'warn' : 'ok'
 
-  const baixas = new Map(
-    ledger
-      .filter((r) => r.delta < 0 && r.consumes_ledger_id != null)
-      .map((r) => [Number(r.consumes_ledger_id), r.reason]),
-  )
-
   const instanteDaAula = (utc: string): Instante => ({
     texto: DateTime.fromISO(utc).setZone(BUSINESS_TZ).setLocale('pt-BR').toFormat("ccc dd/LL 'às' HH:mm"),
     iso: utc,
@@ -1016,11 +1010,8 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
       if (c.pausado) return { rotulo: 'em pausa', tom: 'muted' }
       return { rotulo: c.validadeIso ? `vale até ${c.validade}` : 'sem prazo', tom: 'ok' }
     }
-    const baixa = baixas.get(r.id)
-    if (baixa) return { rotulo: baixa === 'manual_adjust' ? 'ajustado' : 'usado', tom: 'muted' }
-    return r.expires_on && r.expires_on < hoje
-      ? { rotulo: 'venceu sem uso', tom: 'danger' }
-      : { rotulo: 'substituído', tom: 'muted' }
+    // Fora da fila, o crédito foi consumido: o que vence sem uso continua nela, como vencido.
+    return { rotulo: r.consumed_reason === 'manual_adjust' ? 'ajustado' : 'usado', tom: 'muted' }
   }
 
   const extrato: LancamentoDeCredito[] = ledger.map((r) => ({

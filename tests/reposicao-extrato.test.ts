@@ -298,6 +298,25 @@ describe('Reposições e privacidade da ficha', () => {
     expect(depois?.extrato[2].situacao?.rotulo).toBe('ajustado')
   })
 
+  it('o crédito usado sai como usado mesmo quando a baixa dele fica fora do corte do extrato', async () => {
+    const { contractId, studentId } = await createPrivateContract(sql)
+    const [credito] = await sql`
+      insert into makeup_ledger (contract_id, delta, reason, expires_on, created_at)
+      values (${contractId}, 1, 'manual_adjust', public.business_today() - 10, now() - interval '50 days')
+      returning id`
+    await sql`
+      insert into makeup_ledger (contract_id, delta, reason, consumes_ledger_id, created_at)
+      values (${contractId}, -1, 'spend_reschedule', ${credito.id}, now() - interval '51 days')`
+    await sql`
+      insert into makeup_ledger (contract_id, delta, reason, expires_on, created_at)
+      select ${contractId}, 1, 'manual_adjust', public.business_today() + 30, now() - make_interval(days => dia::int)
+        from generate_series(1, 49) dia, generate_series(1, 3) vez
+       limit 99`
+    const saldo = await ficha(studentId)
+    expect(saldo?.extratoTruncado).toBe(true)
+    expect(saldo?.extrato.find((l) => l.id === Number(credito.id))?.situacao?.rotulo).toBe('usado')
+  })
+
   it('uma consulta que falha oferece nova tentativa sem simular saldo zero', async () => {
     const { aluna } = await preparar()
     const rpc = aluna.rpc.bind(aluna)

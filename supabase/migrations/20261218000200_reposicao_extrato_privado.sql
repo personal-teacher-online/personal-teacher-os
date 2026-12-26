@@ -7,10 +7,12 @@ grant select (
   created_at, created_by, duration_min, consumes_ledger_id, refund_of
 ) on table public.makeup_ledger to authenticated;
 
+-- `consumed_reason` é o motivo da baixa que usou o crédito, lido do ledger inteiro: a
+-- ficha mostra só os lançamentos mais recentes, e a baixa pode ficar fora do corte.
 create or replace function public.admin_makeup_statement(p_contract_ids uuid[])
 returns table (
   id bigint, contract_id uuid, delta integer, reason text, class_instance_id uuid,
-  expires_on date, duration_min integer, consumes_ledger_id bigint, note text,
+  expires_on date, duration_min integer, consumed_reason text, note text,
   created_at timestamptz, extended boolean
 )
 language plpgsql stable security definer
@@ -22,13 +24,20 @@ begin
   end if;
   return query
   select ml.id, ml.contract_id, ml.delta, ml.reason::text, ml.class_instance_id,
-         ml.expires_on, ml.duration_min, ml.consumes_ledger_id, ml.note, ml.created_at,
+         ml.expires_on, ml.duration_min, baixa.reason::text, ml.note, ml.created_at,
          exists (
            select 1 from public.audit_log a
             where a.entity = 'makeup_ledger' and a.entity_id = ml.id::text
               and a.action = 'admin_extend_credit'
          )
     from public.makeup_ledger ml
+    left join (
+      -- A primeira baixa ligada ao crédito é a que o usou.
+      select distinct on (b.consumes_ledger_id) b.consumes_ledger_id, b.reason
+        from public.makeup_ledger b
+       where b.contract_id = any (p_contract_ids) and b.consumes_ledger_id is not null
+       order by b.consumes_ledger_id, b.id
+    ) baixa on baixa.consumes_ledger_id = ml.id
    where ml.contract_id = any (p_contract_ids);
 end;
 $$;
