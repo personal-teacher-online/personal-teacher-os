@@ -53,7 +53,7 @@ async function publishWindow(teacherId: string, daysAhead: number, time = '15:00
 
 describe('ordem de consumo dos créditos de reposição', () => {
   it.each([
-    { caso: 'não deixa gastar de novo o único crédito', outro: false },
+    { caso: 'o único crédito fica usado', outro: false },
     { caso: 'preserva a identidade, o prazo e os minutos do outro crédito', outro: true },
   ])('baixa iniciada antes da concessão — $caso', async ({ outro }) => {
     const { contractId, studentId } = await createPrivateContract(sql)
@@ -115,6 +115,55 @@ describe('ordem de consumo dos créditos de reposição', () => {
     const restantes = await sql`
       select duration_min from public._makeup_remaining_credits(${contractId})`
     expect(restantes).toEqual([{ duration_min: 45 }])
+  })
+
+  /** Linhas na ordem em que foram gravadas. `ha` diz há quantos dias a transação começou; `origem`, a linha que a
+   *  baixa aponta, contada a partir de 1. */
+  async function gravar(contractId: string, linhas: { ha: number; vence?: number; origem?: number }[]) {
+    const ids: number[] = []
+    for (const { ha, vence, origem } of linhas) {
+      const [row] = await sql`
+        insert into makeup_ledger (contract_id, delta, reason, expires_on, consumes_ledger_id, created_at)
+        values (${contractId}, ${vence == null ? -1 : 1}, 'manual_adjust',
+                ${vence == null ? null : daysFromToday(vence)}, ${origem ? ids[origem - 1] : null},
+                now() - make_interval(days => ${ha}))
+        returning id`
+      ids.push(Number(row.id))
+    }
+    return ids
+  }
+
+  // Cada baixa vale uma unidade, também quando duas apontam o mesmo crédito.
+  it.each<[string, { ha: number; vence?: number; origem?: number }[], number[]]>([
+    [
+      'a segunda baixa do mesmo crédito consome o outro',
+      [{ ha: 9, vence: 60 }, { ha: 6, vence: 30 }, { ha: 7, origem: 2 }, { ha: 3, origem: 2 }],
+      [],
+    ],
+    [
+      'estender a validade de um crédito já usado não soma unidade',
+      [
+        { ha: 9, vence: 60 }, { ha: 6, vence: 30 }, { ha: 7, origem: 2 },
+        { ha: 3, origem: 2 }, { ha: 3, vence: 90 },
+      ],
+      [5],
+    ],
+    [
+      'a baixa alcança o crédito gravado antes dela, mesmo com data posterior',
+      [{ ha: 6, vence: 30 }, { ha: 7, origem: 1 }, { ha: 2, vence: 60 }, { ha: 4, origem: 1 }],
+      [],
+    ],
+    [
+      'a baixa não alcança o crédito gravado depois dela, mesmo com data anterior',
+      [{ ha: 6, vence: 30 }, { ha: 7, origem: 1 }, { ha: 2, origem: 1 }, { ha: 4, vence: 60 }],
+      [4],
+    ],
+  ])('%s', async (_, linhas, restam) => {
+    const { contractId } = await createPrivateContract(sql)
+    const ids = await gravar(contractId, linhas)
+    const fila = await sql`select ledger_id from public._makeup_remaining_credits(${contractId})`
+    expect(fila.map((l) => Number(l.ledger_id))).toEqual(restam.map((n) => ids[n - 1]))
+    expect(await balance(contractId)).toBe(restam.length)
   })
 })
 
