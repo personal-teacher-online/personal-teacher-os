@@ -87,7 +87,10 @@ describe('fraseDeOrigem — todo motivo do schema vira português', () => {
     expect(fraseDeOrigem('initial_backlog', CTX)).toContain('já tinha com a gente')
     const legado = { em: '12/06/2026', nota: 'informação interna' }
     expect(fraseDeOrigem('manual_adjust', legado)).toBe('Crédito da escola em 12/06/2026.')
-    expect(fraseDeOrigem('manual_adjust', legado)).toBe(fraseDeOrigem('manual_adjust', CTX))
+    // Com aula ligada, o ajuste é um crédito que mudou de prazo ou de contrato: a frase diz de qual aula ele veio.
+    expect(fraseDeOrigem('manual_adjust', { ...CTX, ...legado })).toBe(
+      'Crédito da escola em 12/06/2026, referente à aula de sexta, 05/06 às 19:00.',
+    )
     expect(fraseDeOrigem('refund', CTX)).toContain('voltou para você')
   })
 
@@ -290,7 +293,7 @@ describe('vocabulário das telas do aluno (P3)', () => {
     const fonte = semComentarios(fonteDe(TELA_CREDITOS)).replace(/\s+/g, ' ')
     expect(fonte).toMatch(/<details>.*Como funciona a reposição.*<\/details>/)
     expect(fonte).toMatch(/escola desmarcar.*professora faltar.*ajuste/)
-    expect(fonte).toMatch(/Créditos antigos e devoluções/)
+    expect(fonte).toMatch(/Créditos antigos e devoluções.*você cancelou quando a regra da escola era outra/)
     expect(fonte).toMatch(/reposição antiga.*crédito não voltou.*escola/)
     expect(fonte).toMatch(/cancelar, não ganha crédito/)
     expect(fonte).toMatch(/Depois do vencimento.*não pode mais ser usado/)
@@ -312,15 +315,17 @@ describe('vocabulário das telas do aluno (P3)', () => {
   })
 
   // C8: o rótulo tem de prometer o que a rota faz. `/portal/resgatar` MARCA UMA
-  // AULA EXTRA — "usar meu crédito" soava como aproveitar o crédito na aula da
-  // semana, que é outra rota (remarcar).
-  it('o botão de crédito diz que agenda uma aula EXTRA em todos os atalhos', () => {
+  // AULA NOVA — "usar meu crédito" soava como aproveitar o crédito na aula da
+  // semana, que é outra rota (remarcar). As palavras são as do GLOSSARY:
+  // "reposição" e "remarcar", nunca os sinônimos que ele manda evitar.
+  it('o botão de crédito diz o que agenda em todos os atalhos, com as palavras do glossário', () => {
     for (const tela of [TELA_CREDITOS, TELA_INICIO, 'src/app/portal/aulas/page.tsx']) {
-      const fonte = semComentarios(fonteDe(tela))
+      const fonte = semComentarios(fonteDe(tela)).replace(/\s+/g, ' ')
       expect(fonte, tela).toContain('Agendar reposição')
-      expect(fonte, tela).toContain('A reposição é uma aula extra')
-      expect(fonte, tela).toMatch(/trocar o horário[\s\S]{0,100}remarca/i)
+      expect(fonte, tela).toContain('A reposição não mexe nas suas outras aulas.')
+      expect(fonte, tela).toContain('Para mudar uma aula já marcada, use Remarcar')
       expect(fonte, tela).not.toMatch(/Usar (este crédito|meu crédito)/)
+      expect(fonte, tela).not.toMatch(/aulas? extras?|compensação|reagendamento|troca de horário/i)
     }
   })
 

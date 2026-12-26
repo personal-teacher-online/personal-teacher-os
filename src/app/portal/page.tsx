@@ -241,7 +241,7 @@ export default async function PortalPage() {
           </div>
           {comSaldo.length > 0 && (
             <p className="text-sm text-ink-600">
-              A reposição é uma aula extra. Para trocar o horário de uma aula, use Remarcar.
+              A reposição não mexe nas suas outras aulas. Para mudar uma aula já marcada, use Remarcar.
             </p>
           )}
         </Cartao>

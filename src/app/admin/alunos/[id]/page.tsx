@@ -101,7 +101,7 @@ export default async function FichaDoAlunoPage({
           )}
         </div>
         {emCreditos && (
-          <p className="text-sm font-medium text-ink-600">
+          <p className="text-sm font-medium text-ink-900">
             {[ficha.cidade, ficha.nivel].filter(Boolean).join(' · ')}
           </p>
         )}

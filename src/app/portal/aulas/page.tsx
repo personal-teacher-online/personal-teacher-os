@@ -77,6 +77,8 @@ export default async function AulasPage({
   const tz = aluno.dado?.ianaTz ?? 'America/Cuiaba'
   const aulas = proximas.dado
   const falhaNasProximas = aluno.erro || proximas.erro
+  // Crédito de reposição é da aula particular: quem só tem mentoria não tem o que ver lá.
+  const temParticular = creditos.erro || creditos.dado.length > 0 || pausa.dado
   const comSaldo = creditos.dado.filter((c) => c.balance > 0)
   const saldoTotal = comSaldo.reduce((n, c) => n + c.balance, 0)
 
@@ -101,9 +103,11 @@ export default async function AulasPage({
           <h1 className="title-page text-ink-900">Suas aulas</h1>
           <p className="mt-1 text-sm text-ink-600">Tudo no seu horário — {tzSuffix(tz)}.</p>
         </div>
-        <Link href="/portal/creditos" className="btn-ac-soft">
-          Ver créditos
-        </Link>
+        {temParticular && (
+          <Link href="/portal/creditos" className="btn-ac-soft">
+            Ver créditos
+          </Link>
+        )}
       </header>
 
       {falhaNasProximas && <AvisoDeLeitura oQue="suas próximas aulas" />}
@@ -187,7 +191,7 @@ export default async function AulasPage({
             ))}
           </div>
           <p className="text-sm text-ink-600">
-            A reposição é uma aula extra. Para trocar o horário de uma aula, use Remarcar.
+            A reposição não mexe nas suas outras aulas. Para mudar uma aula já marcada, use Remarcar.
           </p>
         </section>
       )}

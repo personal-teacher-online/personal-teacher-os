@@ -61,6 +61,10 @@ export interface ContextoDaOrigem {
  * Os demais motivos são exceção — saldo trazido de antes do portal, ajuste feito
  * por gente, e a devolução de um crédito que tinha sido usado numa reposição que
  * não aconteceu.
+ *
+ * Ajuste COM aula ligada é um crédito que mudou de prazo ou de contrato (validade
+ * estendida, renovação, retomada de pausa): o banco relança a linha e guarda a aula
+ * que deu origem a ele. A frase cita essa aula, para o crédito não parecer outro.
  */
 export function fraseDeOrigem(motivo: string, ctx: ContextoDaOrigem): string {
   const { em, aula, autor } = ctx
@@ -80,7 +84,9 @@ export function fraseDeOrigem(motivo: string, ctx: ContextoDaOrigem): string {
     case 'initial_backlog':
       return `Crédito que você já tinha com a gente, trazido para o portal em ${em}.`
     case 'manual_adjust':
-      return `Crédito da escola em ${em}.`
+      return aula
+        ? `Crédito da escola em ${em}, referente à aula de ${aula}.`
+        : `Crédito da escola em ${em}.`
     case 'refund':
       return aula
         ? `Sua reposição de ${aula} não aconteceu, e o crédito voltou para você em ${em}.`

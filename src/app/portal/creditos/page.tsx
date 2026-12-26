@@ -27,7 +27,7 @@ function Credito({ credito: c, tz }: { credito: CreditoDoAluno; tz: string }) {
               : 'sem prazo para usar'}
         {urgente && c.diasRestantes !== null && ` · ${fraseDeContagem(c.diasRestantes)}`}
       </p>
-      <p className="text-sm text-ink-600">
+      <p className="text-sm font-medium text-ink-900">
         {fraseDeOrigem(c.motivo, {
           em: c.criadoEmUtc ? fmtLocalDate(c.criadoEmUtc, tz) : '—',
           aula: c.aulaStartsAtUtc ? fmtLocal(c.aulaStartsAtUtc, tz) : null,
@@ -44,8 +44,8 @@ function Ajuda() {
       <section className="flex flex-col gap-1">
         <h2 className="title-section text-ink-900">Remarcar uma aula</h2>
         <p className="text-sm text-ink-900">
-          A reposição é uma aula extra. Para trocar o horário de uma aula, confira se a troca
-          usa uma remarcação do mês ou um crédito.
+          A reposição não mexe nas suas outras aulas. Para mudar uma aula já marcada, use Remarcar
+          nela: antes de confirmar, a tela diz se isso usa uma remarcação do mês ou um crédito.
         </p>
       </section>
       <details>
@@ -58,8 +58,9 @@ function Ajuda() {
             se a escola fizer um ajuste. Se você cancelar, não ganha crédito.
           </p>
           <p>
-            Créditos antigos e devoluções também aparecem aqui. Se uma reposição antiga não
-            aconteceu e o crédito não voltou, peça à escola para conferir.
+            Créditos antigos e devoluções também aparecem aqui, como os de aulas que você cancelou
+            quando a regra da escola era outra, e valem até a data de cada um. Se uma reposição
+            antiga não aconteceu e o crédito não voltou, peça à escola para conferir.
           </p>
           <p>
             Depois do vencimento, o crédito não pode mais ser usado. Perto dessa data, a escola
@@ -83,7 +84,7 @@ export default async function CreditosPage() {
     reposicoesDoPortal(supabase),
   ])
   const titulo = <h1 className="title-page text-ink-900">Seus créditos</h1>
-  if (aluno.erro || !aluno.dado || !reposicoes) {
+  if (aluno.erro || !reposicoes) {
     return (
       <main className="flex flex-col gap-4">
         {titulo}
@@ -92,7 +93,8 @@ export default async function CreditosPage() {
     )
   }
 
-  const tz = aluno.dado.ianaTz
+  // Conta sem cadastro de aluno não é falha de leitura: ela só não tem nada aqui.
+  const tz = aluno.dado?.ianaTz ?? 'America/Cuiaba'
   const { total, disponiveis, agendadas, suspensas, pausadas, vencidos } = reposicoes
   return (
     <main className="flex flex-col gap-5">

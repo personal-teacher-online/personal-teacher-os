@@ -3,6 +3,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import AulasPage from '@/app/portal/aulas/page'
 import CreditosPage from '@/app/portal/creditos/page'
 import { AbaCreditos } from '@/components/admin/alunos/ficha/abas'
 import { getStudentFile } from '@/data/admin/ficha'
@@ -13,6 +14,7 @@ import { clientAs, createAuthUser } from './helpers/auth'
 import {
   connect,
   createInstanceAt,
+  createMentorshipContract,
   createPrivateContract,
   daysFromToday,
   instanteEm,
@@ -315,6 +317,23 @@ describe('Reposições e privacidade da ficha', () => {
     expect(depois?.extrato[2].situacao?.rotulo).toBe('ajustado')
   })
 
+  it('crédito com a validade estendida continua dizendo de que aula veio', async () => {
+    const { contractId, studentId, teacherId } = await createPrivateContract(sql)
+    const aluna = await entrarComoAluna(studentId)
+    const quando = instanteEm(daysFromToday(3), '10:00')
+    const aula = await createInstanceAt(sql, { contractId, teacherId }, quando)
+    const cancelada = await admin.rpc('cancel_class', { p_instance: aula, p_cancelled_by: 'teacher' })
+    expect(cancelada.error).toBeNull()
+    const credito = (await ficha(studentId))!.vivos[0]
+    const estendido = await admin.rpc('admin_extend_credit', {
+      p_ledger: credito.ledgerId, p_new_expires_on: daysFromToday(300), p_note: privada,
+    })
+    expect(estendido.error).toBeNull()
+    const html = await portal(aluna)
+    expect(html).toContain(`referente à aula de ${fmtLocal(quando, 'America/Cuiaba')}`)
+    expect(html).not.toContain(privada)
+  })
+
   it('o crédito usado sai como usado mesmo quando a baixa dele fica fora do corte do extrato', async () => {
     const { contractId, studentId } = await createPrivateContract(sql)
     const [credito] = await sql`
@@ -332,6 +351,25 @@ describe('Reposições e privacidade da ficha', () => {
     const saldo = await ficha(studentId)
     expect(saldo?.extratoTruncado).toBe(true)
     expect(saldo?.extrato.find((l) => l.id === Number(credito.id))?.situacao?.rotulo).toBe('usado')
+  })
+
+  it('conta sem cadastro de aluno vê a tela vazia, não um aviso de falha', async () => {
+    const html = await portal(await entrarComoAluna())
+    expect(html).toContain('Nenhuma reposição disponível')
+    expect(html).not.toContain('Tentar de novo')
+  })
+
+  it('"Ver créditos" aparece para quem tem aula particular, ativa ou pausada, e não para quem só tem mentoria', async () => {
+    const aulas = async (aluna: SupabaseClient) => {
+      sessao = aluna
+      return renderToStaticMarkup(await AulasPage({ searchParams: Promise.resolve({}) }))
+    }
+    const c = await preparar()
+    expect(await aulas(c.aluna)).toContain('href="/portal/creditos"')
+    await pausar(c.contractId)
+    expect(await aulas(c.aluna)).toContain('href="/portal/creditos"')
+    const { studentId } = await createMentorshipContract(sql)
+    expect(await aulas(await entrarComoAluna(studentId))).not.toContain('href="/portal/creditos"')
   })
 
   it('uma consulta que falha oferece nova tentativa sem simular saldo zero', async () => {
