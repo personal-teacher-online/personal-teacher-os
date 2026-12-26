@@ -142,3 +142,23 @@ Nenhum recado perdido, nenhum acima de 10 s.
 - **Fora do portal:** admin e teacher usam o mesmo padrão de action + redirect e
   não foram instrumentados nesta rodada. Se o mesmo sintoma aparecer lá, o
   `ResgateDoEnvio` é reusável como está — é peça de kit.
+
+## Adendo (26/12/2026) — a ficha do aluno no painel da professora
+
+As ações da ficha (gerar plano, sugerir temas, usar sugestão e módulo recusado) terminam em `refresh()`, na mesma tela.
+A corrida desta ADR também acontece ali. Medido na bancada, build de produção, Chromium sem janela, sem recado anterior
+na tela:
+
+| ficha, "Sugerir temas com IA" | até 1 s | sem recado, botão preso até 12 s |
+|---|---|---|
+| só `refresh()` (12 rodadas) | 8 | 4 |
+| com `SoltarEnvio` (24 rodadas) | 24 (a mais lenta em 825 ms) | 0 |
+
+- **Peça nova:** `src/components/kit/SoltarEnvio.tsx`. Enquanto o envio está em curso, ela pede um render a cada 400 ms, o
+  que faz o React desenhar a tela que já chegou. No fim, solta o formulário que o `ClickFeedback` travou. O render é
+  atendido pelo `ClickFeedback`, fora do formulário: no React 19.2.4 dos testes, um `setState` dentro dele zera o
+  `pending` com a ação ainda correndo.
+- **Por que não o `ResgateDoEnvio`:** a sugestão da IA passa de 3 s, e a recarga cortaria a ação no meio (preço 1 acima).
+- **A decisão 4 continua:** o intervalo do `BotaoEntrar` não muda. Aqui o render é pedido só durante o envio, por
+  quem enviou, e não depende de haver um contador na tela.
+- As telas que usam o `ResgateDoEnvio` ficam como estão.

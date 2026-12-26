@@ -18,11 +18,14 @@ interface Vinculo {
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
-/** "De 10/03/2026 a 05/02/2027 · ter 17:00 (horário de Cuiabá)": o que separa dois vínculos do mesmo aluno. */
+/** "De 10/03/2026 a 05/02/2027 · ter 17:00, qui 17:00 (horário de Cuiabá)": o que separa dois vínculos do mesmo aluno. */
 function periodoDoVinculo(v: Vinculo): string {
   const inicio = fmtCivilDate(v.starts_on)
   const periodo = v.ends_on ? `De ${inicio} a ${fmtCivilDate(v.ends_on)}` : `A partir de ${inicio}`
-  const horarios = [...new Set(v.weekly.map((h) => `${DIAS[h.weekday]} ${h.local_time} (${tzSuffix(h.iana_tz)})`))]
+  const horarios = [...new Set(v.weekly.map((h) => h.iana_tz))].map((tz) => {
+    const doFuso = v.weekly.filter((h) => h.iana_tz === tz).map((h) => `${DIAS[h.weekday]} ${h.local_time}`)
+    return `${[...new Set(doFuso)].join(', ')} (${tzSuffix(tz)})`
+  })
   return [periodo, ...horarios].join(' · ')
 }
 

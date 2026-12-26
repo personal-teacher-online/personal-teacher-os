@@ -34,7 +34,7 @@
 // campo inválido sozinho também não, porque um form com `noValidate` e sem
 // `FormValidado` enviaria mesmo inválido. Form válido = nada muda: a marca fica
 // até a rota trocar, o `pageshow` ou o cinto de 12s.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { endNavProgress, shouldTrackNavigation, startNavProgress } from '@/lib/nav-progress'
 
@@ -74,6 +74,26 @@ function temCampoInvalido(form: HTMLFormElement): boolean {
       el.willValidate &&
       !el.validity.valid,
   )
+}
+
+let aoPedirRender: (() => void) | null = null
+
+/** Pede um render ao React. Só o `SoltarEnvio` chama, durante o envio (adendo do ADR-030). */
+export function pedirRender() {
+  aoPedirRender?.()
+}
+
+/** Atende o `pedirRender` daqui, fora de qualquer formulário: um `setState` dentro do que está
+ *  enviando faz o React 19.2 dar o envio por terminado antes da hora. */
+function Render() {
+  const [, contar] = useState(0)
+  useEffect(() => {
+    aoPedirRender = () => contar((n) => n + 1)
+    return () => {
+      aoPedirRender = null
+    }
+  }, [])
+  return null
 }
 
 export function ClickFeedback() {
@@ -160,5 +180,10 @@ export function ClickFeedback() {
     }
   }, [])
 
-  return <div id="nav-progress" aria-hidden="true" />
+  return (
+    <>
+      <Render />
+      <div id="nav-progress" aria-hidden="true" />
+    </>
+  )
 }

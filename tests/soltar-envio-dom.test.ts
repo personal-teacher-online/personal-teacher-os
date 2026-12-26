@@ -6,7 +6,7 @@
 // continua travado até a troca de endereço, como nas outras telas do portal.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, createElement as h, Fragment } from 'react'
+import { act, createElement as h, Fragment, Profiler } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -31,6 +31,7 @@ afterEach(async () => {
 async function montar(comSoltar: boolean) {
   const emCurso: Array<() => void> = []
   let envios = 0
+  let renders = 0
   const acao = () => {
     envios++
     return new Promise<void>((ok) => emCurso.push(ok))
@@ -41,9 +42,9 @@ async function montar(comSoltar: boolean) {
     raiz = createRoot(caixa)
     raiz.render(
       h(Fragment, null,
-        h(ClickFeedback),
+        h(Profiler, { id: 'casca', onRender: () => { renders++ } }, h(ClickFeedback)),
         h('form', { action: acao },
-          comSoltar ? h(SoltarEnvio) : null,
+          comSoltar ? h(SoltarEnvio, { ritmo: 20 }) : null,
           h('button', { type: 'submit' }, 'Sugerir'))),
     )
   })
@@ -51,6 +52,7 @@ async function montar(comSoltar: boolean) {
   const botao = caixa.querySelector('button')!
   return {
     envios: () => envios,
+    renders: () => renders,
     clicar: () => act(async () => botao.click()),
     terminar: () => act(async () => emCurso.shift()!()),
     preso: () => [form.hasAttribute('data-submitting'), botao.hasAttribute('data-pending')],
@@ -74,6 +76,30 @@ describe('SoltarEnvio — a ação que termina na mesma tela', () => {
     expect(cena.envios()).toBe(2)
     expect(cena.preso()).toEqual([true, true])
     await cena.terminar()
+  })
+
+  it('pede render enquanto a ação corre, para a tela nova não ficar parada (ADR-030), e para no fim', async () => {
+    const cena = await montar(true)
+    await cena.clicar()
+    // Fora do `act`, que guardaria os renders para o fim: aqui se mede o ritmo, como no navegador.
+    const ambiente = globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+    const esperar = () => new Promise((ok) => setTimeout(ok, 200))
+    ambiente.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const noEnvio = cena.renders()
+      await esperar()
+      expect(cena.renders()).toBeGreaterThan(noEnvio + 1)
+      // A trava segue valendo depois dos renders: a ação ainda não terminou.
+      expect(cena.preso()).toEqual([true, true])
+    } finally {
+      ambiente.IS_REACT_ACT_ENVIRONMENT = true
+    }
+    await cena.terminar()
+    const noFim = cena.renders()
+    ambiente.IS_REACT_ACT_ENVIRONMENT = false
+    await esperar()
+    ambiente.IS_REACT_ACT_ENVIRONMENT = true
+    expect(cena.renders()).toBe(noFim)
   })
 
   it('sem ele, o formulário segue travado depois da ação, até a troca de endereço', async () => {

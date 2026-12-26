@@ -306,10 +306,11 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     const c = await createPrivateContract(sql, { teacherId: dona.teacherId })
     const reforco = await createPrivateContract(sql, { teacherId: dona.teacherId, studentId: c.studentId })
     await createSlot(sql, c, { weekday: 1, localTime: '05:00', tz: 'America/Cuiaba' })
+    await createSlot(sql, c, { weekday: 3, localTime: '05:00', tz: 'America/Cuiaba' })
     await createSlot(sql, reforco, { weekday: 5, localTime: '09:30', tz: 'Europe/Lisbon' })
     const html = await lista()
     const linha = (id: string) => html.split('<li>').find((li) => li.includes(id))
-    expect(linha(c.contractId)).toContain('seg 05:00 (horário de Cuiabá)')
+    expect(linha(c.contractId)).toContain('seg 05:00, qua 05:00 (horário de Cuiabá)')
     expect(linha(reforco.contractId)).toContain('sex 09:30 (horário de Lisboa)')
   })
 
