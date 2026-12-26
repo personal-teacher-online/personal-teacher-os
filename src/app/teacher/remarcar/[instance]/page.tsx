@@ -20,10 +20,12 @@ import { createClient } from '@/lib/supabase/server'
 import {
   carregarRemarcacao,
   horaDosAlunos,
-  lerAlunosDaAula,
+  lerContratoDaAula,
   lerJanelasEMedida,
   semEncostoEmJanela,
 } from '@/data/teacher/remarcar'
+import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
+import { SoltarNavegacao } from '@/components/kit/SoltarNavegacao'
 import { btnInk, input, Card } from '@/components/ui'
 import { rescheduleOwnClassAction } from '../../actions'
 
@@ -104,12 +106,25 @@ export default async function RemarcarProfessoraPage({
   // servidor atende a integração do calendário, a medida das janelas e o fuso
   // dos alunos desta aula.
   const admin = createAdminClient()
-  const [grade, janelas, alunos] = await Promise.all([
+  const [grade, janelas, contrato] = await Promise.all([
     availableSlots(supabase, admin, teacher.id, { durationMs: duracaoMs }),
     lerJanelasEMedida(supabase, teacher.id),
-    lerAlunosDaAula(admin, aula.contract_id),
+    lerContratoDaAula(admin, aula),
   ])
-  if (grade.erro || !grade.dado || !janelas.ok || !alunos) {
+  if (contrato?.impedimento) {
+    return (
+      <Moldura>
+        <Card className="flex flex-col items-start gap-3 p-6">
+          <p className="text-base font-semibold text-ink-900">{aula.student_label ?? 'Aula'} · {fmtLocal(aula.starts_at_utc, tz)}</p>
+          <p className="text-base font-medium text-ink-900">{contrato.impedimento}</p>
+          <Link href="/teacher?aba=aulas" className={btnInk}>
+            Ver suas aulas
+          </Link>
+        </Card>
+      </Moldura>
+    )
+  }
+  if (grade.erro || !grade.dado || !janelas.ok || !contrato) {
     return (
       <Moldura>
         <Card className="flex flex-col items-start gap-3 p-6">
@@ -121,6 +136,7 @@ export default async function RemarcarProfessoraPage({
       </Moldura>
     )
   }
+  const { alunos } = contrato
   const slots = semEncostoEmJanela(grade.dado.slots, janelas.dado, duracaoMs)
   const googleDegraded = grade.dado.googleDegraded
   const escolhida = escolha ? slots.find((s) => s.key === escolha) : undefined
@@ -163,6 +179,7 @@ export default async function RemarcarProfessoraPage({
             ))}
           </div>
           <form action={rescheduleOwnClassAction} className="flex flex-col gap-3">
+            <SoltarEnvio />
             <input type="hidden" name="instance_id" value={aula.id} />
             <input type="hidden" name="starts_at_utc" value={escolhida.startsAtUtc} />
             {googleDegraded && <input type="hidden" name="google_degraded" value="1" />}
@@ -181,6 +198,7 @@ export default async function RemarcarProfessoraPage({
           </form>
           <Link href={`/teacher/remarcar/${aula.id}`} className="btn-ac-soft self-center">
             Escolher outro horário
+            <SoltarNavegacao />
           </Link>
         </Card>
       ) : slots.length === 0 ? (
@@ -213,6 +231,7 @@ export default async function RemarcarProfessoraPage({
                         className="btn-ac-soft tabular-nums"
                       >
                         {DateTime.fromISO(s.startsAtUtc).setZone(tz).toFormat('HH:mm')}
+                        <SoltarNavegacao />
                       </Link>
                     </li>
                   ))}

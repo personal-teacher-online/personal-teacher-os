@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { expandirJanelasSemanais } from '@/lib/agenda/janelas-semanais'
 import { DateField } from '@/components/DateField'
 import { CalendarGrid, type CalEvent } from '@/components/CalendarGrid'
+import { SoltarNavegacao } from '@/components/kit/SoltarNavegacao'
 import { subtractBusy } from '@/lib/google/busy-subtract'
 import { TimeField } from '@/components/TimeField'
 import { googleOAuthConfigFromEnv } from '@/lib/google/oauth'
@@ -676,6 +677,7 @@ export default async function TeacherPage({
                               <>
                                 <Link href={`/teacher/remarcar/${x.id}`} className={btnInkSm}>
                                   remarcar
+                                  <SoltarNavegacao />
                                 </Link>
                                 <Drawer label="cancelar" title={`Cancelar a aula — ${x.student_label ?? ''}`}>
                                   <form action={cancelOwnClassAction} className="flex flex-col gap-3">

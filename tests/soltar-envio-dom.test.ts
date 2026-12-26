@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 //
 // A trava contra envio em dobro vale enquanto a ação corre e sai quando ela termina.
-// `SoltarEnvio` serve às ações que terminam na mesma tela (`refresh()`): sem troca de
-// endereço, o `ClickFeedback` só soltaria o formulário aos 12 s. O formulário sem ele
-// continua travado até a troca de endereço, como nas outras telas do portal.
+// `SoltarEnvio` traz a tela nova e o botão de volta assim que a resposta chega: sem ele,
+// o `ClickFeedback` só soltaria o formulário na troca de endereço ou aos 12 s. O
+// `SoltarNavegacao` faz o mesmo no clique de um link, e o `ManterDigitado` guarda o texto
+// quando a gravação é recusada. Quem não os monta continua como nas outras telas do portal.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, createElement as h, Fragment, Profiler } from 'react'
@@ -11,7 +12,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ClickFeedback } from '@/components/ClickFeedback'
+import { ManterDigitado } from '@/components/kit/ManterDigitado'
 import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
+import { SoltarNavegacao } from '@/components/kit/SoltarNavegacao'
 
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -19,6 +22,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/teacher/alunos/1',
   useSearchParams: () => new URLSearchParams(),
 }))
+
+let navegando = false
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: navegando }) }))
 
 let raiz: Root
 let caixa: HTMLDivElement
@@ -111,10 +117,107 @@ describe('SoltarEnvio — a ação que termina na mesma tela', () => {
     expect(cena.envios()).toBe(1)
   })
 
-  it('todo formulário da ficha do aluno, no painel da professora, o monta', () => {
-    const fonte = readFileSync(path.resolve(__dirname, '../src/app/teacher/alunos/[contract]/page.tsx'), 'utf8')
-    const formularios = fonte.match(/<form action=\{.*>\n\s*<\w+/g) ?? []
-    expect(formularios).toHaveLength(4)
+  it('a ação que passa de 12 s continua com o botão travado até terminar', async () => {
+    const cena = await montar(true)
+    vi.useFakeTimers()
+    try {
+      await cena.clicar()
+      await act(async () => vi.advanceTimersByTime(60_000))
+      await cena.clicar()
+      expect(cena.envios()).toBe(1)
+      expect(cena.preso()).toEqual([true, true])
+      await cena.terminar()
+      expect(cena.preso()).toEqual([false, false])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sem ele, o cinto de 12 s segue valendo', async () => {
+    const cena = await montar(false)
+    vi.useFakeTimers()
+    try {
+      await cena.clicar()
+      await act(async () => vi.advanceTimersByTime(12_000))
+      expect(cena.preso()).toEqual([false, false])
+      // Ação em curso segura as dos testes seguintes: o React as termina juntas.
+      await cena.terminar()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('todo formulário da ficha do aluno e da remarcação, no painel da professora, o monta', () => {
+    const formularios = (fonte('alunos/[contract]') + fonte('remarcar/[instance]')).match(/<form action=\{.*>\n\s*<\w+/g) ?? []
+    expect(formularios).toHaveLength(5)
     for (const f of formularios) expect(f).toMatch(/<SoltarEnvio$/)
+  })
+})
+
+const fonte = (rota: string) => readFileSync(path.resolve(__dirname, `../src/app/teacher/${rota}/page.tsx`), 'utf8')
+
+describe('SoltarNavegacao — o clique num link que abre outra tela', () => {
+  it('pede render enquanto a navegação está em curso, e só enquanto está', async () => {
+    let renders = 0
+    const cena = () => h(Fragment, null,
+      h(Profiler, { id: 'casca', onRender: () => { renders++ } }, h(ClickFeedback)),
+      h('a', { href: '/teacher/remarcar/1' }, 'remarcar', h(SoltarNavegacao)))
+    caixa = document.createElement('div')
+    document.body.appendChild(caixa)
+    raiz = createRoot(caixa)
+    vi.useFakeTimers()
+    try {
+      const medir = async (pendente: boolean) => {
+        navegando = pendente
+        await act(async () => raiz.render(cena()))
+        const antes = renders
+        for (let i = 0; i < 3; i++) await act(async () => vi.advanceTimersByTime(400))
+        return renders - antes
+      }
+      expect(await medir(false)).toBe(0)
+      expect(await medir(true)).toBe(3)
+      expect(await medir(false)).toBe(0)
+    } finally {
+      navegando = false
+      vi.useRealTimers()
+    }
+  })
+
+  it('os três links da remarcação o montam', () => {
+    expect(fonte('.')).toMatch(/remarcar\n\s*<SoltarNavegacao \/>/)
+    expect(fonte('remarcar/[instance]').match(/<SoltarNavegacao \/>/g)).toHaveLength(2)
+  })
+})
+
+describe('ManterDigitado — a gravação recusada não apaga o texto', () => {
+  async function gravarRecusado(comManter: boolean) {
+    caixa = document.createElement('div')
+    document.body.appendChild(caixa)
+    await act(async () => {
+      raiz = createRoot(caixa)
+      raiz.render(h('form', { action: () => new Promise<void>((ok) => setTimeout(ok, 5)) },
+        comManter ? h(ManterDigitado) : null,
+        h('textarea', { name: 'theme', defaultValue: 'Tema salvo' }),
+        h('button', { type: 'submit' }, 'Salvar')))
+    })
+    const campo = caixa.querySelector('textarea')!
+    campo.value = 'Tema novo'
+    await act(async () => {
+      caixa.querySelector('button')!.click()
+      await new Promise((ok) => setTimeout(ok, 50))
+    })
+    return campo.value
+  }
+
+  it('sem ele, o React devolve ao campo o que estava salvo', async () => {
+    expect(await gravarRecusado(false)).toBe('Tema salvo')
+  })
+
+  it('com ele, o texto digitado fica no campo', async () => {
+    expect(await gravarRecusado(true)).toBe('Tema novo')
+  })
+
+  it('o formulário do módulo o monta', () => {
+    expect(fonte('alunos/[contract]')).toMatch(/<ManterDigitado \/>\n\s*<input type="hidden" name="editor"/)
   })
 })

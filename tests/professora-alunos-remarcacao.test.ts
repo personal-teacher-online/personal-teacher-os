@@ -410,6 +410,36 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     }
   })
 
+  it('aula que não muda para horário nenhum: a tela diz antes da lista, e o banco confirma a recusa', async () => {
+    const c = await createPrivateContract(sql, { teacherId: dona.teacherId })
+    const id = await createInstanceAt(sql, c, instanteEm(daysFromToday(4), '10:00'))
+    const recusa = async (texto: string) => {
+      const html = await remarcar('t' + destino, id)
+      expect(html).toContain(texto)
+      expect(html).toContain('Ver suas aulas')
+      expect(html).not.toContain('Escolha o novo horário')
+      expect(html).not.toContain('Confirmar remarcação')
+      const r = await sessao.rpc('teacher_reschedule_own_class', {
+        p_instance: id, p_starts_at_utc: destino, p_reason: 'viagem',
+      })
+      return r.error?.message
+    }
+    expect(await remarcar('t' + destino, id)).toContain('Confirmar remarcação')
+
+    // Aviso mínimo maior que o tempo que falta: a troca já não é possível.
+    await sql`update contracts set min_notice_hours = 240 where id = ${c.contractId}`
+    expect(await recusa('Faltam menos de 240 h para esta aula')).toContain('aviso mínimo')
+    await sql`update contracts set min_notice_hours = 24 where id = ${c.contractId}`
+
+    // Renovado com virada depois da aula: ela continua no contrato anterior.
+    const novo = await administracao.rpc('admin_renew_contract', {
+      p_old: c.contractId, p_switch_on: daysFromToday(42), p_plan_name: 'teste', p_hourly_rate_cents: 15000,
+      p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 90,
+    })
+    expect(novo.error).toBeNull()
+    expect(await recusa('já foi renovado')).toContain('não está ativo')
+  })
+
   it('avisa se a escolha perdeu a vaga e mantém os outros horários disponíveis', async () => {
     const ocupado = instanteEm(daysFromToday(5), '15:00')
     const html = await remarcar('t' + ocupado)

@@ -76,9 +76,20 @@ function temCampoInvalido(form: HTMLFormElement): boolean {
   )
 }
 
+/**
+ * Desliga o cinto de 12s do formulário: a trava passa a valer até alguém chamar `destravar`.
+ *
+ * Só para quem sabe quando o envio termina (o `SoltarEnvio`, pelo `pending`). Sem isto, a ação
+ * que passa de 12s solta o botão ainda em curso, e o segundo clique vira um segundo envio.
+ */
+export function segurarAteTerminar(form: HTMLFormElement) {
+  clearTimeout(cintos.get(form))
+  cintos.delete(form)
+}
+
 let aoPedirRender: (() => void) | null = null
 
-/** Pede um render ao React. Só o `SoltarEnvio` chama, durante o envio (adendo do ADR-030). */
+/** Pede um render ao React. Só o `SoltarEnvio` e o `SoltarNavegacao` chamam, durante a espera (adendo do ADR-030). */
 export function pedirRender() {
   aoPedirRender?.()
 }

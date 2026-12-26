@@ -104,26 +104,50 @@ export async function carregarRemarcacao(
   return { tipo: 'ok', professora, aula }
 }
 
-// ── A HORA DO ALUNO ──
+// ── O CONTRATO DA AULA: a hora do aluno e o que impede a troca ──
 //
 // O fuso é o do CADASTRO de cada aluno, o mesmo que o e-mail da remarcação usa
 // (`src/lib/email/notify.ts`): o da aula é o do dia em que o horário foi marcado.
-// Lê pelo cliente do servidor, só nome e fuso, depois de `carregarRemarcacao`
-// provar que a aula é dela: o papel teacher não lê `contracts` (ADR-010).
+// Lê pelo cliente do servidor, depois de `carregarRemarcacao` provar que a aula é
+// dela: o papel teacher não lê `contracts` (ADR-010).
+//
+// O impedimento antecipa as duas recusas de `reschedule_class_at` que valem para
+// qualquer horário escolhido (contrato fora de 'active' e aviso mínimo): a tela diz
+// antes de ela escolher e escrever o motivo. Quem decide continua sendo a RPC.
 
 export interface AlunoDaAula {
   nome: string
   tz: string
 }
 
-export async function lerAlunosDaAula(admin: SupabaseClient, contractId: string): Promise<AlunoDaAula[] | null> {
+export interface ContratoDaAula {
+  alunos: AlunoDaAula[]
+  /** por que esta aula não muda para horário nenhum; null = pode remarcar */
+  impedimento: string | null
+}
+
+function impedimentoDaTroca(status: string, avisoMinimoHoras: number, startsAtUtc: string): string | null {
+  // Na renovação o contrato antigo encerra na hora, e as aulas até a virada continuam
+  // nele. Em pausa não chega aqui: `teacher_agenda` não mostra a aula.
+  if (status !== 'active')
+    return 'Esta aula é de um contrato que já foi renovado ou encerrado, e por isso não muda de horário por aqui. Fale com a administração.'
+  if (Date.now() >= Date.parse(startsAtUtc)) return 'Esta aula já começou e não muda mais de horário.'
+  if (Date.now() > Date.parse(startsAtUtc) - avisoMinimoHoras * 3_600_000)
+    return `Faltam menos de ${avisoMinimoHoras} h para esta aula, o aviso mínimo do contrato, e por isso ela não muda mais de horário. Se não puder acontecer, cancele em Suas aulas: o aluno ganha crédito.`
+  return null
+}
+
+export async function lerContratoDaAula(
+  admin: SupabaseClient,
+  aula: Pick<AulaDaRemarcacao, 'contract_id' | 'starts_at_utc'>,
+): Promise<ContratoDaAula | null> {
   type Aluno = { display_name: string; iana_tz: string }
   const { data, error } = await admin
     .from('contracts')
     .select(
-      'students!contracts_student_id_fkey(display_name, iana_tz), student_groups(student_group_members(students(display_name, iana_tz)))',
+      'status, min_notice_hours, students!contracts_student_id_fkey(display_name, iana_tz), student_groups(student_group_members(students(display_name, iana_tz)))',
     )
-    .eq('id', contractId)
+    .eq('id', aula.contract_id)
     .maybeSingle()
   if (error || !data) {
     console.error('[remarcar · leitura dos alunos da aula falhou]', error?.message ?? 'contrato não encontrado')
@@ -133,10 +157,13 @@ export async function lerAlunosDaAula(admin: SupabaseClient, contractId: string)
   const membros = individual
     ? [individual]
     : (one(data.student_groups)?.student_group_members ?? []).map((m) => one(m.students) as Aluno | null)
-  return membros
-    .filter((m) => m !== null)
-    .map((m) => ({ nome: m.display_name, tz: m.iana_tz }))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return {
+    alunos: membros
+      .filter((m) => m !== null)
+      .map((m) => ({ nome: m.display_name, tz: m.iana_tz }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    impedimento: impedimentoDaTroca(data.status, data.min_notice_hours, aula.starts_at_utc),
+  }
 }
 
 /**

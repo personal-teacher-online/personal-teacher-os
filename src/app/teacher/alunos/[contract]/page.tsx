@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { KOLB_STYLE_LABEL } from '@/lib/briefing/schema'
 import { resumoDoBriefing } from '@/lib/briefing/leitura'
 import { FlexgeLessonPicker } from '@/components/FlexgeLessonPicker'
+import { ManterDigitado } from '@/components/kit/ManterDigitado'
 import { PainelDeUrl } from '@/components/kit/painel-de-url'
 import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
 import { btnBrand, btnInk, input, Card, Field, SectionTitle } from '@/components/ui'
@@ -167,6 +168,7 @@ export default async function PlanoDoAlunoPage({
                       <PainelDeUrl titulo={`Módulo ${i.position} — ${i.title}`} voltarPara={`/teacher/alunos/${contract}`}>
                         <form action={updatePlanItemAction} className="flex flex-col gap-4 [&_label>span]:text-sm">
                           <SoltarEnvio />
+                          <ManterDigitado />
                           <input type="hidden" name="editor" value="1" />
                           <input type="hidden" name="contract_id" value={contract} />
                           <input type="hidden" name="item_id" value={i.id} />
