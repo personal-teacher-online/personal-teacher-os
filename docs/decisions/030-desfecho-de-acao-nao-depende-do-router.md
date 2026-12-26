@@ -193,6 +193,11 @@ Parada quer dizer: a resposta chegou inteira, e a tela não mudou até o fim da 
 - **O cinto de 12 s sai de cena enquanto o `SoltarEnvio` está no envio.** Com ele, a ação de 15 s soltava o botão aos 12 s
   e aceitava um segundo envio. Conexão que cai ou servidor que responde erro não prende ninguém: a tela de erro, com
   "Tentar de novo", aparece em até 1,4 s.
+- **Fechar um painel e abrir o mesmo em seguida** parava por outro motivo. O clique que chega antes de a volta terminar pede
+  o endereço em que a tela ainda está. O painel nem chega a sair, e continuava fechado, porque é ele que guarda isso
+  (`PainelDeUrl`). Com a resposta em 600 ms e o clique 400 ms depois de fechar, "Personalizar" parou em 22 de 22 rodadas, no
+  computador e no celular. Agora o "aberto" volta na mesma transição que troca a tela: o painel que sai não reaparece, e o
+  que foi pedido de novo abre. Depois da mudança, 0 de 32. Vale também para os painéis da administração.
 - **Seguem com a corrida** os formulários da professora que não montam a peça: cancelar aula parou em 4 de 6 rodadas, e
   criar janela semanal, em 7 de 10.
 - **Fora do painel dela, os links não mudaram.** "Remarcar", no início do aluno, parou em 23 de 65 cliques, e o "fechar" de
