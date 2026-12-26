@@ -1106,7 +1106,7 @@ const RECADOS_DA_PROFESSORA: ReadonlyArray<readonly [string, TomDoAviso]> = [
   ['Módulo atualizado. ✓', 'sucesso'],
   ['Sugestões prontas para «…» módulos — revise e aplique as que gostar. ✓', 'sucesso'],
   ['Conteúdo da aula apontado. ✓', 'sucesso'],
-  ['Falha: apenas a professora do aluno (ou a admin).', 'erro'],
+  ['Não foi possível confirmar o plano desta ficha. Reabra a ficha e tente de novo.', 'erro'],
   ['Falha ao sugerir: não consegui gerar as sugestões agora. Nada foi alterado — tente de novo.', 'erro'],
   ['Falha ao gerar o plano', 'erro'],
   ['Falha ao salvar o módulo', 'erro'],

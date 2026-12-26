@@ -10,6 +10,7 @@ import { KOLB_STYLE_LABEL } from '@/lib/briefing/schema'
 import { resumoDoBriefing } from '@/lib/briefing/leitura'
 import { FlexgeLessonPicker } from '@/components/FlexgeLessonPicker'
 import { PainelDeUrl } from '@/components/kit/painel-de-url'
+import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
 import { btnBrand, btnInk, input, Card, Field, SectionTitle } from '@/components/ui'
 import { generateStudyPlanAction, suggestPlanAction, updatePlanItemAction } from '../../actions'
 
@@ -120,6 +121,7 @@ export default async function PlanoDoAlunoPage({
           <SectionTitle>Sem plano de estudos</SectionTitle>
           {student.level ? (
             <form action={generateStudyPlanAction}>
+              <SoltarEnvio />
               <input type="hidden" name="contract_id" value={contract} />
               <button type="submit" className={btnBrand}>Gerar plano do semestre</button>
             </form>
@@ -134,6 +136,7 @@ export default async function PlanoDoAlunoPage({
               Plano — semestre {plan.semester_no} · {plan.level_snapshot}
             </SectionTitle>
             <form action={suggestPlanAction}>
+              <SoltarEnvio />
               <input type="hidden" name="contract_id" value={contract} />
               <input type="hidden" name="plan_id" value={plan.id} />
               <button type="submit" className="btn-ac-soft">
@@ -163,6 +166,7 @@ export default async function PlanoDoAlunoPage({
                     {modulo === i.id && (
                       <PainelDeUrl titulo={`Módulo ${i.position} — ${i.title}`} voltarPara={`/teacher/alunos/${contract}`}>
                         <form action={updatePlanItemAction} className="flex flex-col gap-4 [&_label>span]:text-sm">
+                          <SoltarEnvio />
                           <input type="hidden" name="editor" value="1" />
                           <input type="hidden" name="contract_id" value={contract} />
                           <input type="hidden" name="item_id" value={i.id} />
@@ -202,6 +206,7 @@ export default async function PlanoDoAlunoPage({
                       <p className="mt-1 text-ink-900">{i.suggested_theme}</p>
                       {i.suggested_approach && <p className="mt-0.5 text-ink-600">{i.suggested_approach}</p>}
                       <form action={updatePlanItemAction} className="mt-2">
+                        <SoltarEnvio />
                         <input type="hidden" name="contract_id" value={contract} />
                         <input type="hidden" name="item_id" value={i.id} />
                         <input type="hidden" name="theme" value={i.suggested_theme} />

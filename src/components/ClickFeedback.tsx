@@ -47,7 +47,8 @@ import { endNavProgress, shouldTrackNavigation, startNavProgress } from '@/lib/n
  */
 const cintos = new WeakMap<HTMLFormElement, ReturnType<typeof setTimeout>>()
 
-function destravar(form: HTMLFormElement) {
+/** Também usada pelo `SoltarEnvio` (kit), nas telas cuja ação termina sem trocar de endereço. */
+export function destravar(form: HTMLFormElement) {
   const cinto = cintos.get(form)
   if (cinto !== undefined) {
     clearTimeout(cinto)

@@ -261,8 +261,10 @@ export async function generateStudyPlanAction(formData: FormData) {
   const supabase = await createClient()
   const { error } = await supabase.rpc('generate_study_plan', { p_contract: contract })
   if (error) return atualizarFicha(recusaParaTela(error, 'Falha ao gerar o plano'))
+  await atualizarFicha('Plano do semestre pronto — personalize os módulos. ✓')
+  // Depois do refresh: o navegador recebe só o último sinal, e este alcança
+  // também a lista "Seus alunos".
   revalidatePath('/teacher')
-  return atualizarFicha('Plano do semestre criado.')
 }
 
 export async function updatePlanItemAction(formData: FormData) {
@@ -276,8 +278,8 @@ export async function updatePlanItemAction(formData: FormData) {
     p_flexge_lesson_href: String(formData.get('flexge_lesson_href') ?? '') || null,
   })
   if (error) return atualizarFicha(recusaParaTela(error, 'Falha ao salvar o módulo'))
-  if (formData.get('editor') !== '1' || !ID_DE_AULA.test(contract)) return atualizarFicha('Módulo atualizado.')
-  await gravarFlash('Módulo atualizado.')
+  if (formData.get('editor') !== '1' || !ID_DE_AULA.test(contract)) return atualizarFicha('Módulo atualizado. ✓')
+  await gravarFlash('Módulo atualizado. ✓')
   revalidatePath(`/teacher/alunos/${contract}`)
   redirect(`/teacher/alunos/${contract}`)
 }
@@ -295,6 +297,9 @@ export async function suggestPlanAction(formData: FormData) {
     supabase.rpc('teacher_roster', { p_contract: contract }).maybeSingle<{ student_id: string | null }>(),
     supabase.from('study_plans').select('id').eq('contract_id', contract).eq('id', planId).maybeSingle(),
   ])
+  if (vinculo.error || plano.error) {
+    console.error('[professora · leitura do plano da ficha falhou]', (vinculo.error ?? plano.error)?.message)
+  }
   if (vinculo.error || plano.error || !vinculo.data?.student_id || !plano.data) {
     return atualizarFicha('Não foi possível confirmar o plano desta ficha. Reabra a ficha e tente de novo.')
   }
@@ -305,9 +310,9 @@ export async function suggestPlanAction(formData: FormData) {
     n = await suggestStudyPlan(createAdminClient(), plano.data.id)
   } catch (err) {
     console.error('[professora · sugestão do plano falhou]', err)
-    return atualizarFicha('Não foi possível gerar as sugestões. Tente de novo.')
+    return atualizarFicha('Falha ao sugerir: não consegui gerar as sugestões agora. Nada foi alterado — tente de novo.')
   }
-  return atualizarFicha(`Sugestões prontas para ${n} módulos.`)
+  return atualizarFicha(`Sugestões prontas para ${n} módulos — revise e aplique as que gostar. ✓`)
 }
 
 export async function reportClassContentAction(formData: FormData) {

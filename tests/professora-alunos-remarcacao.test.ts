@@ -1,8 +1,10 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { suggestPlanAction } from '@/app/teacher/actions'
+import { refresh, revalidatePath } from 'next/cache'
+import { generateStudyPlanAction, suggestPlanAction } from '@/app/teacher/actions'
 import { suggestStudyPlan } from '@/lib/ai/study-plan'
+import { gravarFlash } from '@/lib/portal/flash'
 import TeacherPage from '@/app/teacher/page'
 import PlanoDoAlunoPage from '@/app/teacher/alunos/[contract]/page'
 import RemarcarProfessoraPage from '@/app/teacher/remarcar/[instance]/page'
@@ -209,6 +211,16 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     form.set('plan_id', plano)
     await suggestPlanAction(form)
     expect(suggestStudyPlan).toHaveBeenCalledWith(expect.anything(), plano)
+  })
+
+  it('plano gerado atualiza a ficha e, por último, a lista de alunos', async () => {
+    const form = new FormData()
+    form.set('contract_id', dona.contractId)
+    await generateStudyPlanAction(form)
+    expect(gravarFlash).toHaveBeenLastCalledWith('Plano do semestre pronto — personalize os módulos. ✓')
+    expect(revalidatePath).toHaveBeenLastCalledWith('/teacher')
+    const ordem = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder.at(-1)!
+    expect(ordem(revalidatePath)).toBeGreaterThan(ordem(refresh))
   })
 
   it('mantém o vínculo pausado e omite o encerrado mesmo sem aulas na quinzena', async () => {
