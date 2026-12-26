@@ -827,18 +827,18 @@ describe('as peças da ficha desenham', () => {
         agendados: 0,
         parados: 2,
         suspensas: [
-          { id: 'aula-1', quando: 'qua. 13/08 às 15:00', passou: false },
-          { id: 'aula-2', quando: 'sex. 01/08 às 15:00', passou: true },
+          { id: 'aula-1', quando: 'qua. 13/08 às 15:00', horaDoAluno: null, passou: false },
+          { id: 'aula-2', quando: 'sex. 01/08 às 15:00', horaDoAluno: '20:00', passou: true },
         ],
       },
     }
     const html = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: pausada }))
     expect(html).toMatch(/>2<\/span><span[^>]*>Em pausa</)
     expect(html).toContain('2 aulas agendadas, suspensas pela pausa')
-    expect(html).toContain('qua. 13/08 às 15:00')
-    expect(html).toContain('sex. 01/08 às 15:00 · a data já passou')
-    // o que a retomada faz é dito, e nenhuma aula é dada como garantida
-    expect(html).toContain('o crédito dela não volta sozinho')
+    expect(html).toContain('qua. 13/08 às 15:00<')
+    expect(html).toContain('sex. 01/08 às 15:00 · 20:00 para o aluno · a data já passou')
+    // o que a retomada faz é dito em tinta de leitura, e nenhuma aula é dada como garantida
+    expect(html).toMatch(/<p class="text-ink-900">Confirme com o aluno na volta\.[^<]*o crédito dela não volta sozinho/)
     // sem pausa, nada disso ocupa a tela
     const ativa = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: base }))
     expect(ativa).not.toContain('Em pausa')

@@ -137,11 +137,12 @@ export function AulasSuspensas({ aulas }: { aulas: AulaSuspensa[] }) {
         {aulas.map((a) => (
           <li key={a.id}>
             {a.quando}
+            {a.horaDoAluno && ` · ${a.horaDoAluno} para o aluno`}
             {a.passou && ' · a data já passou'}
           </li>
         ))}
       </ul>
-      <p className="text-ink-600">
+      <p className="text-ink-900">
         Confirme com o aluno na volta. A aula com data dentro da pausa sai da agenda, e o crédito dela não
         volta sozinho.
       </p>

@@ -100,7 +100,7 @@ export interface ContratoNaFicha {
   politica: { remarcacoes: number | null; avisoHoras: number | null; validadeDias: number | null }
   horarios: HorarioFixo[]
   pausas: PausaDoContrato[]
-  /** saldo de crédito do contrato (só particular) */
+  /** créditos do contrato (só particular): os que dá para agendar ou, em contrato pausado, os parados */
   saldo: number | null
   proximaValidade: string | null
   /** onde este contrato se gere hoje (a tela de contratos nasce no M4) */
@@ -147,6 +147,8 @@ export interface AulaSuspensa {
   id: string
   /** "qua. 10/01 às 15:00", no fuso do negócio */
   quando: string
+  /** que horas são para o aluno, quando o fuso dele é outro */
+  horaDoAluno: string | null
   /** a data passou dentro da pausa */
   passou: boolean
 }
@@ -807,7 +809,12 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
         situacao: c.status,
         teacherId: c.teacher_id,
         turma: c.group_label,
-        saldo: c.contract_type === 'private_1on1' ? (c.balance ?? 0) : null,
+        saldo:
+          c.contract_type !== 'private_1on1'
+            ? null
+            : c.status === 'paused'
+              ? parados.filter((v) => v.contratoId === c.contract_id).length
+              : (c.balance ?? 0),
         proximaValidade: c.next_expiry ?? null,
         politica: {
           remarcacoes: c.monthly_reschedule_allowance ?? null,
@@ -948,7 +955,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
   const disponiveis = particulares.reduce(
     (s, c) => s + (c.status === 'active' ? c.balance ?? 0 : 0), 0,
   )
-  const parados = vivos.filter((v) => v.pausado && v.situacao !== 'vencido').length
+  const parados = vivos.filter((v) => v.pausado && v.situacao !== 'vencido')
   const proximoVivo = vivos.find((v) => v.extensivel || v.situacao === 'congelado')
   const tomDaValidade: Tom = !proximoVivo || proximoVivo.pausado
     ? 'muted'
@@ -963,11 +970,19 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
         : `${DateTime.fromISO(utc).setZone(aluno.iana_tz).setLocale('pt-BR').toFormat('HH:mm')} para o aluno (${tzLabel(aluno.iana_tz)})`,
   })
 
+  const horaDoAluno = (utc: string): string | null =>
+    aluno.iana_tz === BUSINESS_TZ ? null : DateTime.fromISO(utc).setZone(aluno.iana_tz).toFormat('HH:mm')
+
   const marcadas = exigir('as aulas marcadas com crédito', marcadasRes) ?? []
   const agendados = marcadas.filter((a) => !a.paused).length
   const suspensas: AulaSuspensa[] = marcadas
     .filter((a) => a.paused)
-    .map((a) => ({ id: a.instance_id, quando: instanteDaAula(a.starts_at_utc).texto, passou: a.past }))
+    .map((a) => ({
+      id: a.instance_id,
+      quando: instanteDaAula(a.starts_at_utc).texto,
+      horaDoAluno: horaDoAluno(a.starts_at_utc),
+      passou: a.past,
+    }))
 
   const textoDoLancamento = (r: LinhaDoLedger): string => {
     const aula = r.class_instance_id ? aulaPorId.get(r.class_instance_id) : undefined
@@ -1094,10 +1109,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
       instante: instanteDaAula(a.starts_at_utc),
       // A ficha velha mostrava isto ao lado da hora, não num `title`: com aluno
       // em Orlando ou Lisboa, "que horas são para ELE" é dado de trabalho.
-      horaDoAluno:
-        aluno.iana_tz === BUSINESS_TZ
-          ? null
-          : DateTime.fromISO(a.starts_at_utc).setZone(aluno.iana_tz).toFormat('HH:mm'),
+      horaDoAluno: horaDoAluno(a.starts_at_utc),
       situacao: a.state,
       situacaoRotulo: semDesfecho ? 'sem registro' : d.rotulo,
       situacaoTom: semDesfecho ? 'warn' : d.tom,
@@ -1295,7 +1307,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     creditos: {
       disponiveis,
       agendados,
-      parados,
+      parados: parados.length,
       suspensas,
       proximaValidade: proximoVivo?.validade ?? null,
       tomDaValidade,

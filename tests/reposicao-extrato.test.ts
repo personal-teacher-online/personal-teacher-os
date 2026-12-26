@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { DateTime } from 'luxon'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import AulasPage from '@/app/portal/aulas/page'
 import CreditosPage from '@/app/portal/creditos/page'
-import { AbaCreditos, AbaVisaoGeral } from '@/components/admin/alunos/ficha/abas'
+import { AbaContrato, AbaCreditos, AbaVisaoGeral } from '@/components/admin/alunos/ficha/abas'
 import { getStudentFile } from '@/data/admin/ficha'
 import { fmtLocal } from '@/lib/format'
 import { buildStudentExport } from '@/lib/lgpd/export'
@@ -236,6 +237,16 @@ describe('Reposições e privacidade da ficha', () => {
     expect(await portal(c.aluna)).not.toContain('a data já passou')
   })
 
+  it('a aula suspensa de quem mora em outro fuso mostra também a hora da aluna', async () => {
+    const c = await preparar()
+    const { quando } = await agendar(c, 4)
+    await pausar(c.contractId)
+    expect((await ficha(c.studentId)).suspensas).toMatchObject([{ horaDoAluno: null }])
+    await sql`update students set iana_tz = 'Europe/Lisbon' where id = ${c.studentId}`
+    const hora = DateTime.fromISO(quando).setZone('Europe/Lisbon').toFormat('HH:mm')
+    expect(await abaCreditos(c.studentId)).toContain(`15:00 · ${hora} para o aluno`)
+  })
+
   it('aula sem registro de antes da pausa não conta como suspensa por ela', async () => {
     const c = await preparar()
     const { aula } = await agendar(c, 2)
@@ -340,6 +351,17 @@ describe('Reposições e privacidade da ficha', () => {
     expect(html).toContain('venceu em')
     expect(html).not.toContain('/portal/resgatar/')
     expect(html).not.toContain(privada)
+  })
+
+  it('contrato pausado: o botão do contrato e a coluna contam os mesmos créditos parados', async () => {
+    const { contractId, studentId } = await preparar()
+    await sql`select public.earn_makeup(${contractId}, 'manual_adjust', public.business_today() - 2)`
+    await pausar(contractId)
+    // Cinco dias de pausa: a data do segundo crédito passou com a contagem parada, e ele volta na retomada.
+    await sql`update contract_pauses set paused_on = public.business_today() - 5 where contract_id = ${contractId}`
+    const pausada = await fichaInteira(studentId)
+    expect(pausada.creditos.parados).toBe(2)
+    expect(renderToStaticMarkup(h(AbaContrato, { ficha: pausada }))).toContain('Ver créditos (2)')
   })
 
   it('a extensão mantém o saldo e a duração sem revelar o motivo', async () => {
