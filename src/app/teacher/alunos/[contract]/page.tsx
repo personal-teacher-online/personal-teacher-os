@@ -165,7 +165,7 @@ export default async function PlanoDoAlunoPage({
                       Personalizar
                     </Link>
                     {modulo === i.id && (
-                      <PainelDeUrl titulo={`Módulo ${i.position} — ${i.title}`} voltarPara={`/teacher/alunos/${contract}`}>
+                      <PainelDeUrl titulo={`Módulo ${i.position} — ${i.title}`} voltarPara={`/teacher/alunos/${contract}`} confirmarDescarte>
                         <form action={updatePlanItemAction} className="flex flex-col gap-4 [&_label>span]:text-sm">
                           <SoltarEnvio />
                           <ManterDigitado />
