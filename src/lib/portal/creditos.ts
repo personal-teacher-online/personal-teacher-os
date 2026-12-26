@@ -35,7 +35,7 @@ export interface ContextoDaOrigem {
   /** o dia da aula que originou o crédito, quando existe ("05/06") */
   aula?: string | null
   /**
-   * QUEM desmarcou a aula que gerou o crédito (`student_credit_statement`
+   * QUEM cancelou a aula que gerou o crédito (`student_credit_statement`
    * .origem_autor). `null`/ausente = o banco não sabe — e aí a frase não
    * escolhe culpado.
    */
@@ -46,7 +46,7 @@ export interface ContextoDaOrigem {
  * De onde veio este crédito, em uma frase.
  *
  * `earn_cancellation` é o caso comum. Desde a ADR-018 (18/07/2026) ele é
- * automático numa direção só — a escola desmarcou, o aluno ganhou —, e era assim
+ * automático numa direção só — a escola cancelou, o aluno ganhou —, e era assim
  * que esta função o traduzia: TODO `earn_cancellation` virava "porque a
  * professora precisou desmarcar".
  *
@@ -72,15 +72,15 @@ export function fraseDeOrigem(motivo: string, ctx: ContextoDaOrigem): string {
     case 'earn_cancellation':
       if (autor === 'teacher')
         return aula
-          ? `Você ganhou em ${em} porque a professora precisou desmarcar a aula de ${aula}.`
-          : `Você ganhou em ${em} porque a professora precisou desmarcar uma aula.`
+          ? `Você ganhou em ${em} porque a professora precisou cancelar a aula de ${aula}.`
+          : `Você ganhou em ${em} porque a professora precisou cancelar uma aula.`
       if (autor === 'student')
         return aula
-          ? `Você ganhou em ${em} quando você desmarcou a aula de ${aula} com antecedência.`
-          : `Você ganhou em ${em} quando você desmarcou uma aula com antecedência.`
+          ? `Você ganhou em ${em} quando você cancelou a aula de ${aula} com antecedência.`
+          : `Você ganhou em ${em} quando você cancelou uma aula com antecedência.`
       return aula
-        ? `Você ganhou em ${em} quando a aula de ${aula} foi desmarcada.`
-        : `Você ganhou em ${em} quando uma aula foi desmarcada.`
+        ? `Você ganhou em ${em} quando a aula de ${aula} foi cancelada.`
+        : `Você ganhou em ${em} quando uma aula foi cancelada.`
     case 'initial_backlog':
       return `Crédito que você já tinha com a gente, trazido para o portal em ${em}.`
     case 'manual_adjust':

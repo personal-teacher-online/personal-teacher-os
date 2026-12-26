@@ -40,13 +40,13 @@ import { PROIBIDO, varrerVocabulario } from './helpers/vocabulario'
 const CTX = { em: '12/06/2026', aula: 'sexta, 05/06 às 19:00', nota: null }
 
 describe('fraseDeOrigem — todo motivo do schema vira português', () => {
-  it('o caso comum diz QUEM desmarcou e QUAL aula', () => {
+  it('o caso comum diz QUEM cancelou e QUAL aula', () => {
     expect(fraseDeOrigem('earn_cancellation', { ...CTX, autor: 'teacher' })).toBe(
-      'Você ganhou em 12/06/2026 porque a professora precisou desmarcar a aula de sexta, 05/06 às 19:00.',
+      'Você ganhou em 12/06/2026 porque a professora precisou cancelar a aula de sexta, 05/06 às 19:00.',
     )
     // Sem a aula ligada (crédito antigo, migração), a frase continua inteira.
     expect(fraseDeOrigem('earn_cancellation', { em: '12/06/2026', autor: 'teacher' })).toBe(
-      'Você ganhou em 12/06/2026 porque a professora precisou desmarcar uma aula.',
+      'Você ganhou em 12/06/2026 porque a professora precisou cancelar uma aula.',
     )
   })
 
@@ -62,24 +62,24 @@ describe('fraseDeOrigem — todo motivo do schema vira português', () => {
   it('crédito nascido de cancelamento DO ALUNO não acusa a professora', () => {
     const frase = fraseDeOrigem('earn_cancellation', { ...CTX, autor: 'student' })
     expect(frase).toBe(
-      'Você ganhou em 12/06/2026 quando você desmarcou a aula de sexta, 05/06 às 19:00 com antecedência.',
+      'Você ganhou em 12/06/2026 quando você cancelou a aula de sexta, 05/06 às 19:00 com antecedência.',
     )
     expect(frase).not.toContain('professora')
     expect(fraseDeOrigem('earn_cancellation', { em: '12/06/2026', autor: 'student' })).toBe(
-      'Você ganhou em 12/06/2026 quando você desmarcou uma aula com antecedência.',
+      'Você ganhou em 12/06/2026 quando você cancelou uma aula com antecedência.',
     )
   })
 
   it('SEM autor determinável, a frase é neutra — não inventa culpado', () => {
     for (const ctx of [CTX, { ...CTX, autor: null }]) {
       const frase = fraseDeOrigem('earn_cancellation', ctx)
-      expect(frase).toBe('Você ganhou em 12/06/2026 quando a aula de sexta, 05/06 às 19:00 foi desmarcada.')
+      expect(frase).toBe('Você ganhou em 12/06/2026 quando a aula de sexta, 05/06 às 19:00 foi cancelada.')
       expect(frase).not.toContain('professora')
-      // "você desmarcou" seria a acusação na outra direção; "Você ganhou" não é.
-      expect(frase).not.toContain('você desmarcou')
+      // "você cancelou" seria a acusação na outra direção; "Você ganhou" não é.
+      expect(frase).not.toContain('você cancelou')
     }
     expect(fraseDeOrigem('earn_cancellation', { em: '12/06/2026' })).toBe(
-      'Você ganhou em 12/06/2026 quando uma aula foi desmarcada.',
+      'Você ganhou em 12/06/2026 quando uma aula foi cancelada.',
     )
   })
 
@@ -289,10 +289,16 @@ describe('vocabulário das telas do aluno (P3)', () => {
     }
   }
 
+  // O glossário diz cancelamento. "Aula desmarcada" é termo do ADR-051 e entra na tela junto com a regra dele.
+  it('as telas de crédito dizem que a aula foi cancelada', () => {
+    for (const tela of [TELA_CREDITOS, TELA_RESGATAR, 'src/lib/portal/creditos.ts'])
+      expect(semComentarios(fonteDe(tela)), tela).not.toMatch(/desmarc/i)
+  })
+
   it('a ajuda preserva as origens, a exceção das reposições antigas e os limites', () => {
     const fonte = semComentarios(fonteDe(TELA_CREDITOS)).replace(/\s+/g, ' ')
     expect(fonte).toMatch(/<details>.*Como funciona a reposição.*<\/details>/)
-    expect(fonte).toMatch(/escola desmarcar.*professora faltar.*ajuste/)
+    expect(fonte).toMatch(/escola cancelar.*professora faltar.*ajuste/)
     expect(fonte).toMatch(/Créditos antigos e devoluções.*você cancelou quando a regra da escola era outra/)
     expect(fonte).toMatch(/reposição antiga.*crédito não voltou.*escola/)
     expect(fonte).toMatch(/cancelar, não ganha crédito/)

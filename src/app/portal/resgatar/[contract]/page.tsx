@@ -148,7 +148,7 @@ export default async function ResgatarPage({
       {saldo === 0 ? (
         <EmptyState
           title="Você não tem aulas de reposição neste contrato."
-          hint="As reposições nascem quando a escola desmarca uma aula sua, quando a professora falta, ou quando a gente lança um ajuste no seu extrato — e no extrato ainda podem aparecer créditos de antes do portal e devoluções."
+          hint="As reposições nascem quando a escola cancela uma aula sua, quando a professora falta, ou quando a gente lança um ajuste no seu extrato — e no extrato ainda podem aparecer créditos de antes do portal e devoluções."
           cta="Ver seus créditos"
           href="/portal/creditos"
         />

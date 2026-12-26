@@ -54,7 +54,7 @@ function Ajuda() {
         </summary>
         <div className="flex flex-col gap-3 text-sm text-ink-900">
           <p>
-            Você pode receber crédito se a escola desmarcar uma aula, se a professora faltar ou
+            Você pode receber crédito se a escola cancelar uma aula, se a professora faltar ou
             se a escola fizer um ajuste. Se você cancelar, não ganha crédito.
           </p>
           <p>

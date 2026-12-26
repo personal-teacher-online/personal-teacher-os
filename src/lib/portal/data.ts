@@ -867,10 +867,10 @@ export interface CreditoDoAluno {
   vencido: boolean
   congelado: boolean
   duracaoMin: number | null
-  /** começo da aula ligada ao crédito (a que foi desmarcada), quando houver */
+  /** começo da aula ligada ao crédito (a que foi cancelada), quando houver */
   aulaStartsAtUtc: string | null
   /**
-   * QUEM desmarcou a aula que gerou o crédito, lido do audit pelo banco.
+   * QUEM cancelou a aula que gerou o crédito, lido do audit pelo banco.
    * `null` = indeterminável (crédito migrado, ajuste manual, cancelamento por
    * caminho direto) — e aí a frase é neutra, nunca um culpado inventado.
    */
