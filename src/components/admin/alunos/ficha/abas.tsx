@@ -187,7 +187,7 @@ export function AbaVisaoGeral({ ficha }: { ficha: FichaDoAluno }) {
 
       <Secao
         titulo="Dados & LGPD"
-        apoio="Exportar entrega os dados que a escola guarda deste aluno, menos as anotações internas da equipe. Anonimizar é irreversível e exige todos os contratos encerrados."
+        apoio="Exportar entrega um arquivo com cadastro, contratos individuais, aulas, créditos de reposição, pagamentos, relatórios, aceites e uso do portal. Anonimizar é irreversível e exige todos os contratos encerrados."
       >
         {/* S1: pendência de bloqueio — a ficha foi anonimizada, o login não. */}
         {ficha.bloqueioDeLoginPendente && (

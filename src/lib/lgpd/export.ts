@@ -159,18 +159,19 @@ export async function buildStudentExport(
       : vazio,
   ])) as Resposta<unknown[]>[]
 
-  // A anotação da equipe não vai no arquivo da aluna, e o arquivo diz que ela existe.
+  // O texto da observação interna não vai no arquivo da aluna, e o arquivo diz que ela existe (ADR-053).
   const movimentos = exigirLista('creditos', ledger) as MovimentoDeCredito[]
-  const comAnotacao = movimentos.filter((m) => m.note).length
+  const comObservacao = movimentos.filter((m) => m.note).length
 
   return {
     ok: true,
     payload: {
       exported_at: new Date().toISOString(),
-      observacoes: comAnotacao
+      observacoes: comObservacao
         ? [
-            `${comAnotacao === 1 ? '1 movimento de crédito tem' : `${comAnotacao} movimentos de crédito têm`} ` +
-              'anotação interna da equipe. O texto dessas anotações não faz parte deste arquivo.',
+            `${comObservacao === 1 ? '1 movimento de crédito tem' : `${comObservacao} movimentos de crédito têm`} ` +
+              'observação interna, escrita pela equipe ou pelo sistema. ' +
+              `O texto ${comObservacao === 1 ? 'dessa observação' : 'dessas observações'} não faz parte deste arquivo.`,
           ]
         : [],
       aluno: student,

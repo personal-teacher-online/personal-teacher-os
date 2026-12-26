@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import AulasPage from '@/app/portal/aulas/page'
 import CreditosPage from '@/app/portal/creditos/page'
-import { AbaCreditos } from '@/components/admin/alunos/ficha/abas'
+import { AbaCreditos, AbaVisaoGeral } from '@/components/admin/alunos/ficha/abas'
 import { getStudentFile } from '@/data/admin/ficha'
 import { fmtLocal } from '@/lib/format'
 import { buildStudentExport } from '@/lib/lgpd/export'
@@ -35,15 +35,22 @@ async function portal(aluna: SupabaseClient) {
   return renderToStaticMarkup(await CreditosPage())
 }
 
-async function ficha(studentId: string) {
+async function fichaInteira(studentId: string) {
   sessao = admin
-  return (await getStudentFile(studentId))?.creditos
+  return (await getStudentFile(studentId))!
 }
 
+const ficha = async (studentId: string) => (await fichaInteira(studentId)).creditos
+
 /** A aba Créditos da ficha, como a administração a vê. */
-async function abaCreditos(studentId: string) {
-  sessao = admin
-  return renderToStaticMarkup(h(AbaCreditos, { ficha: (await getStudentFile(studentId))! }))
+const abaCreditos = async (studentId: string) =>
+  renderToStaticMarkup(h(AbaCreditos, { ficha: await fichaInteira(studentId) }))
+
+/** O arquivo com os dados da aluna, como a administração o baixa. */
+async function exportar(studentId: string) {
+  const arquivo = await buildStudentExport(admin, studentId)
+  if (!arquivo.ok) throw Error(arquivo.detail)
+  return arquivo.payload
 }
 
 beforeAll(async () => {
@@ -89,6 +96,15 @@ async function pausar(contractId: string) {
   expect((await admin.rpc('pause_contract', { p_contract: contractId })).error).toBeNull()
 }
 
+/** Renova com virada daqui a 30 dias: os créditos vão para o contrato novo. */
+async function renovar(contractId: string) {
+  const renovado = await admin.rpc('admin_renew_contract', {
+    p_old: contractId, p_switch_on: daysFromToday(30), p_plan_name: 'Plano renovado',
+    p_hourly_rate_cents: 15000, p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 180,
+  })
+  expect(renovado.error).toBeNull()
+}
+
 describe('Reposições e privacidade da ficha', () => {
   it('o portal recebe prazo e duração sem o texto interno, inclusive na resposta bruta', async () => {
     const { aluna } = await preparar()
@@ -130,27 +146,40 @@ describe('Reposições e privacidade da ficha', () => {
 
   it('a exportação conserva o movimento e exclui a justificativa', async () => {
     const { studentId } = await preparar()
-    const arquivo = await buildStudentExport(admin, studentId)
-    if (!arquivo.ok) throw Error(arquivo.detail)
-    expect(arquivo.payload.creditos).toMatchObject([{ delta: 1, duration_min: 60 }])
-    expect(JSON.stringify(arquivo.payload)).not.toContain(privada)
+    const arquivo = await exportar(studentId)
+    expect(arquivo.creditos).toMatchObject([{ delta: 1, duration_min: 60 }])
+    expect(JSON.stringify(arquivo)).not.toContain(privada)
   })
 
-  it('a exportação diz que há anotação interna fora do arquivo, e só quando há', async () => {
-    const { studentId } = await preparar({ creditos: 2 })
-    const comAnotacao = await buildStudentExport(admin, studentId)
-    if (!comAnotacao.ok) throw Error(comAnotacao.detail)
-    expect(comAnotacao.payload.observacoes).toEqual([
-      '2 movimentos de crédito têm anotação interna da equipe. O texto dessas anotações não faz parte deste arquivo.',
-    ])
-    expect(Object.keys(comAnotacao.payload.creditos[0] as object)).not.toContain('note')
+  it('a exportação conta as observações internas, da equipe ou do sistema, e não leva o texto', async () => {
+    const { contractId, studentId } = await createPrivateContract(sql)
+    await sql`select public.earn_makeup(${contractId}, 'initial_backlog', ${daysFromToday(30)})`
+    expect(await exportar(studentId)).toMatchObject({ creditos: [{ delta: 1 }], observacoes: [] })
 
-    const outra = await createPrivateContract(sql)
-    await sql`select public.earn_makeup(${outra.contractId}, 'initial_backlog', ${daysFromToday(30)})`
-    const semAnotacao = await buildStudentExport(admin, outra.studentId)
-    if (!semAnotacao.ok) throw Error(semAnotacao.detail)
-    expect(semAnotacao.payload.creditos).toHaveLength(1)
-    expect(semAnotacao.payload.observacoes).toEqual([])
+    // Na renovação, é o sistema que escreve: na baixa do contrato antigo e no crédito do novo.
+    await renovar(contractId)
+    const renovado = await exportar(studentId)
+    expect(renovado.observacoes).toEqual([
+      '2 movimentos de crédito têm observação interna, escrita pela equipe ou pelo sistema. O texto dessas observações não faz parte deste arquivo.',
+    ])
+    for (const movimento of renovado.creditos) expect(movimento).not.toHaveProperty('note')
+
+    expect((await exportar((await preparar()).studentId)).observacoes).toEqual([
+      '1 movimento de crédito tem observação interna, escrita pela equipe ou pelo sistema. O texto dessa observação não faz parte deste arquivo.',
+    ])
+  })
+
+  it('a ficha diz tudo o que o arquivo da exportação traz', async () => {
+    const { studentId } = await preparar()
+    const nomeNaTela: Record<string, string> = {
+      aluno: 'cadastro', contratos: 'contratos individuais', aulas: 'aulas', creditos: 'créditos de reposição',
+      pagamentos: 'pagamentos', relatorios: 'relatórios', politicas_aceitas: 'aceites',
+      eventos_de_uso: 'uso do portal', erros_de_cliente: 'uso do portal',
+    }
+    const secoes = Object.keys(await exportar(studentId)).filter((s) => !['exported_at', 'observacoes'].includes(s))
+    const tela = renderToStaticMarkup(h(AbaVisaoGeral, { ficha: await fichaInteira(studentId) }))
+    const frase = /Exportar entrega [^.]*\./.exec(tela)![0]
+    for (const secao of secoes) expect(frase, secao).toContain(nomeNaTela[secao])
   })
 
   it('depois de agendar, só a dona vê a reposição marcada e o saldo disponível fica vazio', async () => {
@@ -241,11 +270,7 @@ describe('Reposições e privacidade da ficha', () => {
   it('a renovação com virada futura mantém nas duas telas a aula marcada antes da virada', async () => {
     const c = await preparar({ creditos: 2 })
     const { aula } = await agendar(c, 4)
-    const renovado = await admin.rpc('admin_renew_contract', {
-      p_old: c.contractId, p_switch_on: daysFromToday(30), p_plan_name: 'Plano renovado',
-      p_hourly_rate_cents: 15000, p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 180,
-    })
-    expect(renovado.error).toBeNull()
+    await renovar(c.contractId)
     expect((await sql`select status from contracts where id = ${c.contractId}`)[0].status).toBe('ended')
 
     // O crédito que sobrou foi para o contrato novo; a aula fica no antigo até acontecer.
@@ -287,11 +312,11 @@ describe('Reposições e privacidade da ficha', () => {
     const saldo = await ficha(studentId)
     // o vencido antes da pausa não está parado: acabou
     expect(saldo).toMatchObject({ disponiveis: 0, parados: 1 })
-    expect(saldo?.vivos).toMatchObject([
+    expect(saldo.vivos).toMatchObject([
       { situacao: 'congelado', extensivel: false },
       { situacao: 'vencido', extensivel: false },
     ])
-    expect(saldo?.extrato.map((l) => l.situacao?.rotulo)).toContain('contagem parada')
+    expect(saldo.extrato.map((l) => l.situacao?.rotulo)).toContain('contagem parada')
     const html = await portal(aluna)
     expect(html).toContain('contagem parada')
     expect(html).toContain('venceu em')
@@ -301,9 +326,9 @@ describe('Reposições e privacidade da ficha', () => {
 
   it('a extensão mantém o saldo e a duração sem revelar o motivo', async () => {
     const { aluna, studentId } = await preparar()
-    const origem = (await ficha(studentId))?.vivos[0]
+    const origem = (await ficha(studentId)).vivos[0]
     const resultado = await admin.rpc('admin_extend_credit', {
-      p_ledger: origem?.ledgerId, p_new_expires_on: daysFromToday(66), p_note: privada,
+      p_ledger: origem.ledgerId, p_new_expires_on: daysFromToday(66), p_note: privada,
     })
     expect(resultado.error).toBeNull()
     expect(await reposicoesDoPortal(aluna)).toMatchObject({
@@ -311,10 +336,10 @@ describe('Reposições e privacidade da ficha', () => {
     })
     expect(await portal(aluna)).not.toContain(privada)
     const depois = await ficha(studentId)
-    expect(depois?.disponiveis).toBe(1)
-    expect(depois?.extrato[0].texto).toContain('Validade estendida')
-    expect(depois?.extrato[0].texto).toContain(privada)
-    expect(depois?.extrato[2].situacao?.rotulo).toBe('ajustado')
+    expect(depois.disponiveis).toBe(1)
+    expect(depois.extrato[0].texto).toContain('Validade estendida')
+    expect(depois.extrato[0].texto).toContain(privada)
+    expect(depois.extrato[2].situacao?.rotulo).toBe('ajustado')
   })
 
   it('crédito com a validade estendida continua dizendo de que aula veio', async () => {
@@ -324,7 +349,7 @@ describe('Reposições e privacidade da ficha', () => {
     const aula = await createInstanceAt(sql, { contractId, teacherId }, quando)
     const cancelada = await admin.rpc('cancel_class', { p_instance: aula, p_cancelled_by: 'teacher' })
     expect(cancelada.error).toBeNull()
-    const credito = (await ficha(studentId))!.vivos[0]
+    const credito = (await ficha(studentId)).vivos[0]
     const estendido = await admin.rpc('admin_extend_credit', {
       p_ledger: credito.ledgerId, p_new_expires_on: daysFromToday(300), p_note: privada,
     })
@@ -350,7 +375,7 @@ describe('Reposições e privacidade da ficha', () => {
        limit 99`
     const saldo = await ficha(studentId)
     expect(saldo?.extratoTruncado).toBe(true)
-    expect(saldo?.extrato.find((l) => l.id === Number(credito.id))?.situacao?.rotulo).toBe('usado')
+    expect(saldo.extrato.find((l) => l.id === Number(credito.id))?.situacao?.rotulo).toBe('usado')
   })
 
   it('conta sem cadastro de aluno vê a tela vazia, não um aviso de falha', async () => {
