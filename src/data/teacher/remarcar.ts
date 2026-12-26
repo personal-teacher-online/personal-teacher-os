@@ -16,7 +16,6 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DateTime } from 'luxon'
-import { one } from '@/lib/embed'
 import { fmtStudentLocal } from '@/lib/format'
 import { janelaEncosta, medidaDaJanelaMs } from '@/lib/windows'
 
@@ -43,7 +42,6 @@ export interface AulaDaRemarcacao {
   starts_at_utc: string
   ends_at_utc: string
   state: string
-  contract_id: string
   student_label: string | null
 }
 
@@ -92,7 +90,7 @@ export async function carregarRemarcacao(
 
   const { data: aula, error: erroAula } = await supabase
     .from('teacher_agenda')
-    .select('id, starts_at_utc, ends_at_utc, state, contract_id, student_label')
+    .select('id, starts_at_utc, ends_at_utc, state, student_label')
     .eq('id', instanceId)
     .maybeSingle()
   if (erroAula) {
@@ -104,65 +102,57 @@ export async function carregarRemarcacao(
   return { tipo: 'ok', professora, aula }
 }
 
-// ── O CONTRATO DA AULA: a hora do aluno e o que impede a troca ──
+// ── OS ALUNOS DE CADA AULA E O EFEITO DA TROCA (`teacher_class_details`) ──
 //
-// O fuso é o do CADASTRO de cada aluno, o mesmo que o e-mail da remarcação usa
-// (`src/lib/email/notify.ts`): o da aula é o do dia em que o horário foi marcado.
-// Lê pelo cliente do servidor, depois de `carregarRemarcacao` provar que a aula é
-// dela: o papel teacher não lê `contracts` (ADR-010).
+// Aulas, grade e remarcar leem a hora do aluno daqui, e por isso dizem a mesma: o fuso é
+// o do CADASTRO dele, o do e-mail da remarcação (`src/lib/email/notify.ts`).
 //
-// O impedimento antecipa as duas recusas de `reschedule_class_at` que valem para
-// qualquer horário escolhido (contrato fora de 'active' e aviso mínimo): a tela diz
-// antes de ela escolher e escrever o motivo. Quem decide continua sendo a RPC.
+// O efeito é do banco, na ordem de decisão de `reschedule_class_at`. Aqui ele só vira
+// frase, antes de ela escolher e escrever o motivo. Quem decide é a RPC (Lei 3).
 
 export interface AlunoDaAula {
-  nome: string
-  tz: string
+  display_name: string
+  iana_tz: string
 }
 
-export interface ContratoDaAula {
-  alunos: AlunoDaAula[]
-  /** por que esta aula não muda para horário nenhum; null = pode remarcar */
-  impedimento: string | null
+export interface DetalheDaAula {
+  instance_id: string
+  efeito: string
+  min_notice_hours: number
+  students: AlunoDaAula[]
 }
 
-function impedimentoDaTroca(status: string, avisoMinimoHoras: number, startsAtUtc: string): string | null {
-  // Na renovação o contrato antigo encerra na hora, e as aulas até a virada continuam
-  // nele. Em pausa não chega aqui: `teacher_agenda` não mostra a aula.
-  if (status !== 'active')
-    return 'Esta aula é de um contrato que já foi renovado ou encerrado, e por isso não muda de horário por aqui. Fale com a administração.'
-  if (Date.now() >= Date.parse(startsAtUtc)) return 'Esta aula já começou e não muda mais de horário.'
-  if (Date.now() > Date.parse(startsAtUtc) - avisoMinimoHoras * 3_600_000)
-    return `Faltam menos de ${avisoMinimoHoras} h para esta aula, o aviso mínimo do contrato, e por isso ela não muda mais de horário. Se não puder acontecer, cancele em Suas aulas: o aluno ganha crédito.`
-  return null
-}
-
-export async function lerContratoDaAula(
-  admin: SupabaseClient,
-  aula: Pick<AulaDaRemarcacao, 'contract_id' | 'starts_at_utc'>,
-): Promise<ContratoDaAula | null> {
-  type Aluno = { display_name: string; iana_tz: string }
-  const { data, error } = await admin
-    .from('contracts')
-    .select(
-      'status, min_notice_hours, students!contracts_student_id_fkey(display_name, iana_tz), student_groups(student_group_members(students(display_name, iana_tz)))',
-    )
-    .eq('id', aula.contract_id)
-    .maybeSingle()
-  if (error || !data) {
-    console.error('[remarcar · leitura dos alunos da aula falhou]', error?.message ?? 'contrato não encontrado')
+/** null = a leitura falhou. A tela diz: calar a hora do aluno afirmaria que ela é igual à dela. */
+export async function lerDetalhesDasAulas(
+  supabase: SupabaseClient,
+  aulas: string[],
+): Promise<Map<string, DetalheDaAula> | null> {
+  if (!aulas.length) return new Map()
+  const { data, error } = await supabase.rpc('teacher_class_details', { p_instances: aulas })
+  if (error || !Array.isArray(data)) {
+    console.error('[aulas da professora · leitura dos alunos falhou]', error?.message ?? 'resposta incompleta')
     return null
   }
-  const individual = one(data.students) as Aluno | null
-  const membros = individual
-    ? [individual]
-    : (one(data.student_groups)?.student_group_members ?? []).map((m) => one(m.students) as Aluno | null)
-  return {
-    alunos: membros
-      .filter((m) => m !== null)
-      .map((m) => ({ nome: m.display_name, tz: m.iana_tz }))
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
-    impedimento: impedimentoDaTroca(data.status, data.min_notice_hours, aula.starts_at_utc),
+  return new Map((data as DetalheDaAula[]).map((d) => [d.instance_id, d]))
+}
+
+/** Por que esta aula não muda para horário nenhum; null = pode remarcar. */
+export function impedimentoDaTroca({ efeito, min_notice_hours }: Pick<DetalheDaAula, 'efeito' | 'min_notice_hours'>): string | null {
+  switch (efeito) {
+    case 'contrato_inativo':
+      // Renovado: o contrato antigo encerra na hora, e as aulas até a virada continuam nele.
+      // A administração também não troca o horário (#255). O que ela consegue é o que a frase diz.
+      return 'Esta aula ainda é do contrato anterior, que já foi renovado, e por isso não muda de horário. Se ela não puder acontecer, peça à administração: ela cancela esta aula e marca outra no contrato novo.'
+    case 'ja_comecou':
+      return 'Esta aula já começou e não muda mais de horário.'
+    case 'fora_do_aviso':
+      return `Faltam menos de ${min_notice_hours} h para esta aula, o aviso mínimo do contrato, e por isso ela não muda mais de horário. Se não puder acontecer, cancele em Suas aulas: o aluno ganha crédito.`
+    case 'nao_agendada':
+      return 'Essa aula já não está agendada.'
+    case 'nao_remarcavel':
+      return 'Só aula particular muda de horário por aqui.'
+    default:
+      return null
   }
 }
 
@@ -173,11 +163,11 @@ export async function lerContratoDaAula(
  */
 export function horaDosAlunos(isoUtc: string, tzDaProfessora: string, alunos: readonly AlunoDaAula[]): string[] {
   const relogio = (tz: string) => DateTime.fromISO(isoUtc).setZone(tz).toFormat('yyyy-LL-dd HH:mm')
-  if (alunos.every((a) => relogio(a.tz) === relogio(tzDaProfessora))) return []
-  if (new Set(alunos.map((a) => a.tz)).size === 1) {
-    return [`${alunos.length > 1 ? 'Alunos' : 'Aluno'}: ${fmtStudentLocal(isoUtc, alunos[0].tz)}`]
+  if (alunos.every((a) => relogio(a.iana_tz) === relogio(tzDaProfessora))) return []
+  if (new Set(alunos.map((a) => a.iana_tz)).size === 1) {
+    return [`${alunos.length > 1 ? 'Alunos' : 'Aluno'}: ${fmtStudentLocal(isoUtc, alunos[0].iana_tz)}`]
   }
-  return alunos.map((a) => `${a.nome}: ${fmtStudentLocal(isoUtc, a.tz)}`)
+  return alunos.map((a) => `${a.display_name}: ${fmtStudentLocal(isoUtc, a.iana_tz)}`)
 }
 
 // ── OS HORÁRIOS QUE ENCOSTAM EM REPOSIÇÃO PUBLICADA (migration 20261029000100) ──

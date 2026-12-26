@@ -14,7 +14,9 @@ import path from 'node:path'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { carregarRemarcacao, lerJanelasEMedida, semEncostoEmJanela } from '@/data/teacher/remarcar'
+import {
+  carregarRemarcacao, horaDosAlunos, impedimentoDaTroca, lerDetalhesDasAulas, lerJanelasEMedida, semEncostoEmJanela,
+} from '@/data/teacher/remarcar'
 import { fraseDaRecusa, recusaParaTela, RECUSA_DESCONHECIDA } from '@/data/teacher/recusas'
 import { tomDoAviso } from '@/lib/kit/tom-do-aviso'
 
@@ -232,6 +234,70 @@ describe('a tela de remarcar não oferece o que a RPC recusa: horário que encos
   })
 })
 
+describe('a hora do aluno ao lado da dela', () => {
+  // Sem o dia da semana, cuja abreviação muda com a versão do ICU.
+  const dizer = (iso: string, dela: string, ...tz: string[]) =>
+    horaDosAlunos(iso, dela, tz.map((iana_tz, i) => ({ display_name: ['Ana', 'Beto'][i], iana_tz })))
+      .map((linha) => linha.replace(/: \S+, /, ': '))
+
+  it('acompanha o horário de verão da cidade dele, com o dia', () => {
+    // 21:00 em Cuiabá nos dois casos. Lisboa adianta o relógio em 28/03/2027.
+    expect(dizer('2027-03-27T01:00:00Z', 'America/Cuiaba', 'Europe/Lisbon')).toEqual([
+      'Aluno: 27/03 às 01:00 (horário de Lisboa)',
+    ])
+    expect(dizer('2027-03-31T01:00:00Z', 'America/Cuiaba', 'Europe/Lisbon')).toEqual([
+      'Aluno: 31/03 às 02:00 (horário de Lisboa)',
+    ])
+  })
+
+  it('cala quando o relógio dele marca o mesmo que o dela, e só nesse dia', () => {
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'America/Cuiaba')).toEqual([])
+    // Outra cidade com a mesma hora: Nova York, no verão de lá, marca o mesmo que Cuiabá.
+    expect(dizer('2027-07-13T14:00:00Z', 'America/Cuiaba', 'America/New_York')).toEqual([])
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'America/New_York')).toEqual([
+      'Aluno: 12/01 às 09:00 (horário de Nova York)',
+    ])
+  })
+
+  it('casal: uma linha para os dois no mesmo fuso, uma por pessoa em fusos diferentes', () => {
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'Europe/Lisbon', 'Europe/Lisbon')).toEqual([
+      'Alunos: 12/01 às 14:00 (horário de Lisboa)',
+    ])
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'Europe/Lisbon', 'America/Cuiaba')).toEqual([
+      'Ana: 12/01 às 14:00 (horário de Lisboa)',
+      'Beto: 12/01 às 10:00 (horário de Cuiabá)',
+    ])
+  })
+})
+
+describe('o efeito do banco vira frase, e a tela não decide', () => {
+  const frase = (efeito: string) => impedimentoDaTroca({ efeito, min_notice_hours: 48 })
+
+  it('cada recusa do banco tem a sua frase, sem o código interno', () => {
+    const recusas = ['contrato_inativo', 'ja_comecou', 'fora_do_aviso', 'nao_agendada', 'nao_remarcavel']
+    const frases = recusas.map(frase)
+    expect(new Set(frases).size).toBe(recusas.length)
+    for (const f of frases) expect(f).toMatch(/^[A-ZÀ-Ú][^_]+\.$/)
+    expect(frase('fora_do_aviso')).toContain('menos de 48 h')
+  })
+
+  it('efeito que libera, ou que a tela ainda não conhece, não fecha a lista: quem recusa é a troca', () => {
+    expect(frase('remarcavel')).toBeNull()
+    expect(frase('efeito_novo')).toBeNull()
+  })
+
+  it('sem aula não há o que ler; resposta que não é lista é falha de leitura', async () => {
+    const rpc = vi.fn(async (): Promise<unknown> => ({ data: 45, error: null }))
+    const client = { rpc } as unknown as SupabaseClient
+    expect(await lerDetalhesDasAulas(client, [])).toEqual(new Map())
+    expect(rpc).not.toHaveBeenCalled()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await lerDetalhesDasAulas(client, ['a1'])).toBeNull()
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+  })
+})
+
 describe('carregarRemarcacao — a falha de leitura não vira "não vinculada" nem 404', () => {
   const ID = '5f0e7a3c-9b1d-4c2e-8a6f-1d2e3f4a5b6c'
   const PROF = { id: 't1', iana_tz: 'America/Cuiaba', display_name: 'Prof' }
@@ -240,7 +306,6 @@ describe('carregarRemarcacao — a falha de leitura não vira "não vinculada" n
     starts_at_utc: '2099-01-01T12:00:00Z',
     ends_at_utc: '2099-01-01T13:00:00Z',
     state: 'scheduled',
-    local_time_snapshot: null,
     student_label: 'Aluno',
   }
   type Resp = { data: unknown; error: { message: string } | null }

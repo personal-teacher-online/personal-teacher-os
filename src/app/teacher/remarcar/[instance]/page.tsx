@@ -19,7 +19,8 @@ import { createClient } from '@/lib/supabase/server'
 import {
   carregarRemarcacao,
   horaDosAlunos,
-  lerContratoDaAula,
+  impedimentoDaTroca,
+  lerDetalhesDasAulas,
   lerJanelasEMedida,
   semEncostoEmJanela,
 } from '@/data/teacher/remarcar'
@@ -101,21 +102,22 @@ export default async function RemarcarProfessoraPage({
   const duracaoMs = Math.max(15 * 60_000, Date.parse(aula.ends_at_utc) - Date.parse(aula.starts_at_utc))
   const duracaoMin = Math.round(duracaoMs / 60_000)
 
-  // A sessão da professora lê a agenda e a antecedência. O cliente do
-  // servidor atende a integração do calendário, a medida das janelas e o fuso
-  // dos alunos desta aula.
-  const admin = createAdminClient()
-  const [grade, janelas, contrato] = await Promise.all([
-    availableSlots(supabase, admin, teacher.id, { durationMs: duracaoMs }),
+  // A sessão da professora lê a agenda, a antecedência, os alunos e o efeito da
+  // troca. O cliente do servidor atende a integração do calendário e a medida
+  // das janelas.
+  const [grade, janelas, detalhes] = await Promise.all([
+    availableSlots(supabase, createAdminClient(), teacher.id, { durationMs: duracaoMs }),
     lerJanelasEMedida(supabase, teacher.id),
-    lerContratoDaAula(admin, aula),
+    lerDetalhesDasAulas(supabase, [aula.id]),
   ])
-  if (contrato?.impedimento) {
+  const detalhe = detalhes?.get(aula.id)
+  const impedimento = detalhe ? impedimentoDaTroca(detalhe) : null
+  if (impedimento) {
     return (
       <Moldura>
         <Card className="flex flex-col items-start gap-3 p-6">
           <p className="text-base font-semibold text-ink-900">{aula.student_label ?? 'Aula'} · {fmtLocal(aula.starts_at_utc, tz)}</p>
-          <p className="text-base font-medium text-ink-900">{contrato.impedimento}</p>
+          <p className="text-base font-medium text-ink-900">{impedimento}</p>
           <Link href="/teacher?aba=aulas" className={btnInk}>
             Ver suas aulas
           </Link>
@@ -123,7 +125,7 @@ export default async function RemarcarProfessoraPage({
       </Moldura>
     )
   }
-  if (grade.erro || !grade.dado || !janelas.ok || !contrato) {
+  if (grade.erro || !grade.dado || !janelas.ok || !detalhe) {
     return (
       <Moldura>
         <Card className="flex flex-col items-start gap-3 p-6">
@@ -135,7 +137,7 @@ export default async function RemarcarProfessoraPage({
       </Moldura>
     )
   }
-  const { alunos } = contrato
+  const alunos = detalhe.students
   const slots = semEncostoEmJanela(grade.dado.slots, janelas.dado, duracaoMs)
   const googleDegraded = grade.dado.googleDegraded
   const escolhida = escolha ? slots.find((s) => s.key === escolha) : undefined

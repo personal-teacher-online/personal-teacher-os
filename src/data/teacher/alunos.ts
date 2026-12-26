@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { DateTime } from 'luxon'
+import { BUSINESS_TZ } from '@/lib/brand/constants'
 import { fmtCivilDate, tzSuffix } from '@/lib/format'
 
 // A chave da ficha é o contrato. Um aluno pode ter mais de um vínculo e
@@ -18,10 +20,11 @@ interface Vinculo {
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
-/** "De 10/03/2026 a 05/02/2027 · ter 17:00, qui 17:00 (horário de Cuiabá)": o que separa dois vínculos do mesmo aluno. */
+/** "Desde 10/03/2026 · ter 17:00, qui 17:00 (horário de Cuiabá)": o que separa dois vínculos com o mesmo nome. */
 function periodoDoVinculo(v: Vinculo): string {
   const inicio = fmtCivilDate(v.starts_on)
-  const periodo = v.ends_on ? `De ${inicio} a ${fmtCivilDate(v.ends_on)}` : `A partir de ${inicio}`
+  const comecou = v.starts_on <= DateTime.now().setZone(BUSINESS_TZ).toISODate()!
+  const periodo = v.ends_on ? `De ${inicio} a ${fmtCivilDate(v.ends_on)}` : `${comecou ? 'Desde' : 'A partir de'} ${inicio}`
   const horarios = [...new Set(v.weekly.map((h) => h.iana_tz))].map((tz) => {
     const doFuso = v.weekly.filter((h) => h.iana_tz === tz).map((h) => `${DIAS[h.weekday]} ${h.local_time}`)
     return `${[...new Set(doFuso)].join(', ')} (${tzSuffix(tz)})`
@@ -29,12 +32,11 @@ function periodoDoVinculo(v: Vinculo): string {
   return [periodo, ...horarios].join(' · ')
 }
 
-/** O período só entra quando a mesma pessoa (ou grupo) tem mais de um vínculo na lista. */
+/** O período só entra quando o nome se repete na lista: a mesma pessoa em dois contratos, ou duas com o mesmo nome. */
 function comPeriodo(vinculos: Vinculo[]) {
-  const chave = (v: Vinculo) => v.student_id ?? `grupo ${v.display_name}`
   const vezes = new Map<string, number>()
-  for (const v of vinculos) vezes.set(chave(v), (vezes.get(chave(v)) ?? 0) + 1)
-  return vinculos.map((v) => ({ ...v, periodo: vezes.get(chave(v))! > 1 ? periodoDoVinculo(v) : null }))
+  for (const v of vinculos) vezes.set(v.display_name, (vezes.get(v.display_name) ?? 0) + 1)
+  return vinculos.map((v) => ({ ...v, periodo: vezes.get(v.display_name)! > 1 ? periodoDoVinculo(v) : null }))
 }
 
 function registrarFalha(leitura: string, error: { message: string } | null) {
@@ -83,7 +85,7 @@ export async function listarAlunos(client: SupabaseClient) {
 
 export async function carregarFicha(client: SupabaseClient, contract: string) {
   if (!UUID.test(contract)) return { tipo: 'ausente' } as const
-  // A lista inteira, e não só este contrato: é ela que diz se a pessoa tem outro vínculo.
+  // A lista inteira, e não só este contrato: é ela que diz se o nome se repete.
   const lista = await client.rpc('teacher_roster')
   if (lista.error || !lista.data) {
     registrarFalha('do vínculo', lista.error)

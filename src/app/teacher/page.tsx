@@ -11,6 +11,7 @@ import { googleBusyForTeacher } from '@/lib/google/sync'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fmtBRL, tzLabel, tzSuffix } from '@/lib/format'
 import { listarAlunos } from '@/data/teacher/alunos'
+import { horaDosAlunos, lerDetalhesDasAulas } from '@/data/teacher/remarcar'
 import { aulaQueEncosta } from '@/lib/windows'
 import { conferirHoraCivil } from '@/lib/admin/hora-civil'
 import {
@@ -56,13 +57,6 @@ const ABAS: { key: Aba; label: string }[] = [
   { key: 'extratos', label: 'Extratos' },
   { key: 'conta', label: 'Conta' },
 ]
-
-/** "2026-07-28 20:00 Europe/Lisbon" → "20:00 (horário de Lisboa)". */
-function humanSnapshot(snapshot: string): string | null {
-  const m = snapshot.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?::\d{2})? (.+)$/)
-  if (!m) return null
-  return `${m[2]} (${tzSuffix(m[3])})`
-}
 
 export default async function TeacherPage({
   searchParams,
@@ -136,7 +130,7 @@ export default async function TeacherPage({
   const [{ data: agenda }, { data: windows }, { data: statements }, { data: gcal }] = await Promise.all([
     supabase
       .from('teacher_agenda')
-      .select('id, starts_at_utc, ends_at_utc, state, local_time_snapshot, student_label, confirmed_at, contract_id')
+      .select('id, starts_at_utc, ends_at_utc, state, student_label, confirmed_at, contract_id')
       .gte('starts_at_utc', since)
       .lte('starts_at_utc', until)
       .order('starts_at_utc'),
@@ -166,8 +160,10 @@ export default async function TeacherPage({
   // Cronograma M3-UI (20/07): dados das abas Alunos (lista + status de
   // briefing/plano) e Aulas (módulos por contrato + apontamentos feitos).
   const agendaIds = (agenda ?? []).map((x) => x.id)
-  const [alunos, { data: planItems }, { data: contentReports }] = await Promise.all([
+  const comAulas = aba === 'agenda' || aba === 'aulas'
+  const [alunos, detalhes, { data: planItems }, { data: contentReports }] = await Promise.all([
     aba === 'alunos' ? listarAlunos(supabase) : null,
+    comAulas ? lerDetalhesDasAulas(supabase, agendaIds) : null,
     aba === 'aulas'
       ? supabase
           .from('study_plan_items')
@@ -194,6 +190,11 @@ export default async function TeacherPage({
 
   const fmt = (utc: string) =>
     DateTime.fromISO(utc, { zone: 'utc' }).setZone(teacher.iana_tz).setLocale('pt-BR').toFormat("ccc, dd/LL 'às' HH:mm")
+
+  const mostrarHoraDosAlunos = (x: { id: string; starts_at_utc: string }) =>
+    horaDosAlunos(x.starts_at_utc, teacher.iana_tz, detalhes?.get(x.id)?.students ?? []).map((linha) => (
+      <span key={linha} className="block text-sm font-medium text-ink-900">{linha}</span>
+    ))
 
   const nowTz = DateTime.now().setZone(teacher.iana_tz)
   const todayISO = nowTz.toFormat('yyyy-LL-dd')
@@ -234,15 +235,8 @@ export default async function TeacherPage({
         popup: (
           <div className="flex flex-col gap-1 text-sm">
             <span className="font-semibold text-ink-900">{x.student_label ?? '—'}</span>
-            <span className="text-xs text-ink-600">
-              {fmt(x.starts_at_utc)}
-              {humanSnapshot(x.local_time_snapshot) && (
-                <>
-                  <br />
-                  para o aluno: {humanSnapshot(x.local_time_snapshot)}
-                </>
-              )}
-            </span>
+            <span className="font-medium text-ink-900">{fmt(x.starts_at_utc)}</span>
+            {mostrarHoraDosAlunos(x)}
             <span className="text-xs text-ink-400">{STATE_LABEL[x.state] ?? x.state}</span>
           </div>
         ),
@@ -327,6 +321,12 @@ export default async function TeacherPage({
         </nav>
       </header>
 
+      {comAulas && !detalhes && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-medium text-warn-700">Não foi possível carregar a hora dos alunos.</p>
+          <a className="btn-ac-soft" href={`/teacher?aba=${aba}&d=${anchor}`}>Tentar de novo</a>
+        </div>
+      )}
 
       {aba === 'agenda' && (
         <>
@@ -655,7 +655,7 @@ export default async function TeacherPage({
                       return (
                         <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                           <div className="min-w-0">
-                            <span className="font-mono text-xs font-semibold text-ink-900 first-letter:uppercase">
+                            <span className="font-mono text-sm font-semibold text-ink-900 first-letter:uppercase">
                               {fmt(x.starts_at_utc)}
                             </span>
                             <span className="ml-2 font-semibold text-ink-900">{x.student_label ?? '—'}</span>
@@ -663,11 +663,7 @@ export default async function TeacherPage({
                             {x.state === 'scheduled' && x.confirmed_at && (
                               <span className="ml-2 text-xs font-bold text-ok-700">✓ confirmada</span>
                             )}
-                            {humanSnapshot(x.local_time_snapshot) && (
-                              <span className="ml-2 text-xs text-ink-400">
-                                aluno: {humanSnapshot(x.local_time_snapshot)}
-                              </span>
-                            )}
+                            {mostrarHoraDosAlunos(x)}
                           </div>
                           <div className="flex items-center gap-2">
                             {/* M2 (01/09/2026): a professora REMARCA e CANCELA a
