@@ -7,26 +7,27 @@
 // (`availableSlots`) — e sem os horários que ENCOSTAM em reposição publicada
 // dela, que a RPC recusa (despublicar antes; migration 20261029000100).
 //
-// Horários no relógio DELA (F3-D2), com a hora do aluno ao lado quando o
-// snapshot da aula a tem.
+// Horários no relógio DELA (F3-D2), com a hora de cada aluno ao lado quando
+// for diferente, no fuso do cadastro dele (o mesmo do e-mail).
 import Link from 'next/link'
 import { DateTime } from 'luxon'
 import { notFound, redirect } from 'next/navigation'
 
-import { fmtLocal, fmtStudentLocal, tzSuffix } from '@/lib/format'
+import { fmtLocal, tzSuffix } from '@/lib/format'
 import { availableSlots } from '@/lib/portal/computed-slots'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { carregarRemarcacao, lerJanelasEMedida, semEncostoEmJanela } from '@/data/teacher/remarcar'
+import {
+  carregarRemarcacao,
+  horaDosAlunos,
+  lerAlunosDaAula,
+  lerJanelasEMedida,
+  semEncostoEmJanela,
+} from '@/data/teacher/remarcar'
 import { btnInk, input, Card } from '@/components/ui'
 import { rescheduleOwnClassAction } from '../../actions'
 
 export const metadata = { title: 'Remarcar aula — Painel da professora' }
-
-function fusoDoAluno(snapshot: string | null): string | null {
-  const zona = snapshot?.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})? (.+)$/)?.[1]
-  return zona && DateTime.now().setZone(zona).isValid ? zona : null
-}
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
@@ -100,12 +101,15 @@ export default async function RemarcarProfessoraPage({
   const duracaoMin = Math.round(duracaoMs / 60_000)
 
   // A sessão da professora lê a agenda e a antecedência. O cliente do
-  // servidor atende a integração do calendário e a medida das janelas.
-  const [grade, janelas] = await Promise.all([
-    availableSlots(supabase, createAdminClient(), teacher.id, { durationMs: duracaoMs }),
+  // servidor atende a integração do calendário, a medida das janelas e o fuso
+  // dos alunos desta aula.
+  const admin = createAdminClient()
+  const [grade, janelas, alunos] = await Promise.all([
+    availableSlots(supabase, admin, teacher.id, { durationMs: duracaoMs }),
     lerJanelasEMedida(supabase, teacher.id),
+    lerAlunosDaAula(admin, aula.contract_id),
   ])
-  if (grade.erro || !grade.dado || !janelas.ok) {
+  if (grade.erro || !grade.dado || !janelas.ok || !alunos) {
     return (
       <Moldura>
         <Card className="flex flex-col items-start gap-3 p-6">
@@ -121,7 +125,6 @@ export default async function RemarcarProfessoraPage({
   const googleDegraded = grade.dado.googleDegraded
   const escolhida = escolha ? slots.find((s) => s.key === escolha) : undefined
   const dias = [...new Set(slots.map((s) => DateTime.fromISO(s.startsAtUtc).setZone(tz).toFormat('yyyy-LL-dd')))]
-  const fuso = fusoDoAluno(aula.local_time_snapshot)
 
   return (
     <Moldura>
@@ -129,9 +132,9 @@ export default async function RemarcarProfessoraPage({
         <p className="text-base font-semibold text-ink-900">{aula.student_label ?? 'Aula'} · {duracaoMin} min</p>
         <p className="mt-1 text-sm text-ink-600">Aula atual · {tzSuffix(tz)}</p>
         <p className="text-base font-semibold text-ink-900 first-letter:uppercase">{fmtLocal(aula.starts_at_utc, tz)}</p>
-        {fuso && fuso !== tz && (
-          <p className="text-sm font-medium text-ink-900">Aluno: {fmtStudentLocal(aula.starts_at_utc, fuso)}</p>
-        )}
+        {horaDosAlunos(aula.starts_at_utc, tz, alunos).map((linha) => (
+          <p key={linha} className="text-sm font-medium text-ink-900">{linha}</p>
+        ))}
         <p className="mt-2 text-sm font-medium text-ink-900">
           A troca pela escola não usa crédito nem remarcação do aluno.
         </p>
@@ -155,9 +158,9 @@ export default async function RemarcarProfessoraPage({
             <p className="text-base font-semibold text-ink-900 first-letter:uppercase">
               {fmtLocal(escolhida.startsAtUtc, tz)}
             </p>
-            {fuso && fuso !== tz && (
-              <p className="text-sm font-medium text-ink-900">Aluno: {fmtStudentLocal(escolhida.startsAtUtc, fuso)}</p>
-            )}
+            {horaDosAlunos(escolhida.startsAtUtc, tz, alunos).map((linha) => (
+              <p key={linha} className="text-sm font-medium text-ink-900">{linha}</p>
+            ))}
           </div>
           <form action={rescheduleOwnClassAction} className="flex flex-col gap-3">
             <input type="hidden" name="instance_id" value={aula.id} />
@@ -167,6 +170,11 @@ export default async function RemarcarProfessoraPage({
               Motivo para a administração (obrigatório)
               <textarea name="reason" required minLength={3} maxLength={500} rows={3} className={`${input} text-base`} />
             </label>
+            <p className="text-sm font-medium text-ink-900">
+              {alunos.length > 1
+                ? 'Ao confirmar, os alunos são avisados por e-mail e WhatsApp.'
+                : 'Ao confirmar, o aluno é avisado por e-mail e WhatsApp.'}
+            </p>
             <button type="submit" className={btnInk}>
               Confirmar remarcação
             </button>

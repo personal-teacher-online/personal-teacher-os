@@ -9,8 +9,8 @@ import TeacherPage from '@/app/teacher/page'
 import PlanoDoAlunoPage from '@/app/teacher/alunos/[contract]/page'
 import RemarcarProfessoraPage from '@/app/teacher/remarcar/[instance]/page'
 import { anonClient, clientAs, createAuthUser, serviceClient } from './helpers/auth'
-import { connect, createInstanceAt, createPrivateContract, createSlot, daysFromToday, instanteEm } from './helpers/db'
-import { fmtCivilDate } from '@/lib/format'
+import { connect, createInstanceAt, createPrivateContract, createSlot, createStudent, daysFromToday, instanteEm } from './helpers/db'
+import { fmtCivilDate, fmtStudentLocal } from '@/lib/format'
 
 // Só a sessão do Next e as integrações são simuladas. A página lê pelo
 // PostgREST com o papel real da professora, inclusive nas consultas de agenda.
@@ -19,13 +19,14 @@ vi.mock('@/lib/portal/flash', () => ({ gravarFlash: vi.fn() }))
 vi.mock('@/lib/ai/study-plan', () => ({ suggestStudyPlan: vi.fn().mockResolvedValue(0) }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => sessao }))
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => serviceClient() }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => servidor() }))
 vi.mock('@/lib/google/sync', () => ({ googleBusyForTeacher: async () => ({ status: 'desconectada' }) }))
 vi.mock('@/lib/google/oauth', () => ({ googleOAuthConfigFromEnv: () => null }))
 
 const sql = connect(4)
 let sessao: SupabaseClient
 let administracao: SupabaseClient
+let servidor = serviceClient
 let perfil: string
 let dona: Awaited<ReturnType<typeof createPrivateContract>>
 let segunda: typeof dona
@@ -81,8 +82,8 @@ afterAll(() => sql.end())
 const lista = async () => renderToStaticMarkup(await TeacherPage({ searchParams: Promise.resolve({ aba: 'alunos' }) }))
 const ficha = async (contract: string) =>
   renderToStaticMarkup(await PlanoDoAlunoPage({ params: Promise.resolve({ contract }), searchParams: Promise.resolve({}) }))
-const remarcar = async (escolha?: string) => renderToStaticMarkup(await RemarcarProfessoraPage({
-  params: Promise.resolve({ instance: aula }), searchParams: Promise.resolve({ escolha }),
+const remarcar = async (escolha?: string, instance = aula) => renderToStaticMarkup(await RemarcarProfessoraPage({
+  params: Promise.resolve({ instance }), searchParams: Promise.resolve({ escolha }),
 }))
 
 describe('Professora vinculada — lista, ficha e remarcação', () => {
@@ -349,6 +350,62 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
       expect(html).not.toContain('Nenhum horário livre')
     } finally {
       falha.mockRestore()
+    }
+  })
+
+  it('mostra a hora do aluno no fuso do cadastro dele, com o dia, na aula atual e na nova', async () => {
+    const c = await createPrivateContract(sql, { teacherId: dona.teacherId })
+    const inicio = instanteEm(daysFromToday(4), '21:00')
+    const id = await createInstanceAt(sql, c, inicio)
+    expect(await remarcar('t' + destino, id)).not.toContain('Aluno:')
+
+    // A aula foi marcada em Cuiabá; o aluno mudou de cidade depois.
+    const mudou = await administracao.rpc('confirm_student_location', {
+      p_student: c.studentId, p_city: 'Lisboa', p_country: 'PT', p_iana_tz: 'Europe/Lisbon',
+    })
+    expect(mudou.error).toBeNull()
+    const html = await remarcar('t' + destino, id)
+    // 21:00 em Cuiabá já é o dia seguinte em Lisboa.
+    expect(html).toContain(`Aluno: ${fmtStudentLocal(inicio, 'Europe/Lisbon')}`)
+    expect(html).toContain(`Aluno: ${fmtStudentLocal(destino, 'Europe/Lisbon')}`)
+    expect(html).toContain('Ao confirmar, o aluno é avisado por e-mail e WhatsApp.')
+  })
+
+  it('em dupla, uma linha para os dois no mesmo fuso e uma por pessoa em fusos diferentes', async () => {
+    const pessoas = await Promise.all(['Europe/Lisbon', 'Europe/Lisbon'].map((tz) => createStudent(sql, tz)))
+    const [g] = await sql`insert into student_groups (label) values ('Dupla de fora') returning id`
+    for (const p of pessoas) await sql`insert into student_group_members (group_id, student_id) values (${g.id}, ${p})`
+    const [c] = await sql`insert into contracts
+      (contract_type, student_group_id, teacher_id, plan_name, hourly_rate_cents,
+       monthly_reschedule_allowance, min_notice_hours, makeup_credit_expiry_days, started_on, group_tz_anchor_student)
+      values ('private_1on1', ${g.id}, ${dona.teacherId}, 'teste', 15000, 2, 24, 90,
+              public.business_today(), ${pessoas[0]}) returning id`
+    const id = await createInstanceAt(
+      sql, { contractId: c.id, teacherId: dona.teacherId }, instanteEm(daysFromToday(4), '18:00'),
+    )
+    const juntos = await remarcar('t' + destino, id)
+    expect(juntos).toContain(`Alunos: ${fmtStudentLocal(destino, 'Europe/Lisbon')}`)
+    expect(juntos).toContain('Ao confirmar, os alunos são avisados por e-mail e WhatsApp.')
+
+    await sql`update students set iana_tz = 'America/Cuiaba' where id = ${pessoas[1]}`
+    const nomes = await sql`select id, display_name from students where id in ${sql(pessoas)}`
+    const nome = (p: string) => nomes.find((n) => n.id === p)!.display_name
+    const html = await remarcar('t' + destino, id)
+    expect(html).toContain(`${nome(pessoas[0])}: ${fmtStudentLocal(destino, 'Europe/Lisbon')}`)
+    expect(html).toContain(`${nome(pessoas[1])}: ${fmtStudentLocal(destino, 'America/Cuiaba')}`)
+  })
+
+  it('sem conseguir ler o fuso do aluno, pede nova tentativa em vez de confirmar', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    servidor = anonClient
+    try {
+      const html = await remarcar('t' + destino)
+      expect(html).toContain('Tentar de novo')
+      expect(html).not.toContain('Confirmar remarcação')
+      expect(log).toHaveBeenCalledWith('[remarcar · leitura dos alunos da aula falhou]', expect.any(String))
+    } finally {
+      servidor = serviceClient
+      log.mockRestore()
     }
   })
 

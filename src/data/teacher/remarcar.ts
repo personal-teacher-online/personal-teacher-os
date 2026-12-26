@@ -15,6 +15,9 @@
 // Recebe o cliente por parâmetro (sem `server-only`): testável com um falso.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { DateTime } from 'luxon'
+import { one } from '@/lib/embed'
+import { fmtStudentLocal } from '@/lib/format'
 import { janelaEncosta, medidaDaJanelaMs } from '@/lib/windows'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,7 +43,7 @@ export interface AulaDaRemarcacao {
   starts_at_utc: string
   ends_at_utc: string
   state: string
-  local_time_snapshot: string | null
+  contract_id: string
   student_label: string | null
 }
 
@@ -89,7 +92,7 @@ export async function carregarRemarcacao(
 
   const { data: aula, error: erroAula } = await supabase
     .from('teacher_agenda')
-    .select('id, starts_at_utc, ends_at_utc, state, local_time_snapshot, student_label')
+    .select('id, starts_at_utc, ends_at_utc, state, contract_id, student_label')
     .eq('id', instanceId)
     .maybeSingle()
   if (erroAula) {
@@ -99,6 +102,55 @@ export async function carregarRemarcacao(
   if (!aula) return { tipo: 'nao_encontrada' }
 
   return { tipo: 'ok', professora, aula }
+}
+
+// ── A HORA DO ALUNO ──
+//
+// O fuso é o do CADASTRO de cada aluno, o mesmo que o e-mail da remarcação usa
+// (`src/lib/email/notify.ts`): o da aula é o do dia em que o horário foi marcado.
+// Lê pelo cliente do servidor, só nome e fuso, depois de `carregarRemarcacao`
+// provar que a aula é dela: o papel teacher não lê `contracts` (ADR-010).
+
+export interface AlunoDaAula {
+  nome: string
+  tz: string
+}
+
+export async function lerAlunosDaAula(admin: SupabaseClient, contractId: string): Promise<AlunoDaAula[] | null> {
+  type Aluno = { display_name: string; iana_tz: string }
+  const { data, error } = await admin
+    .from('contracts')
+    .select(
+      'students!contracts_student_id_fkey(display_name, iana_tz), student_groups(student_group_members(students(display_name, iana_tz)))',
+    )
+    .eq('id', contractId)
+    .maybeSingle()
+  if (error || !data) {
+    console.error('[remarcar · leitura dos alunos da aula falhou]', error?.message ?? 'contrato não encontrado')
+    return null
+  }
+  const individual = one(data.students) as Aluno | null
+  const membros = individual
+    ? [individual]
+    : (one(data.student_groups)?.student_group_members ?? []).map((m) => one(m.students) as Aluno | null)
+  return membros
+    .filter((m) => m !== null)
+    .map((m) => ({ nome: m.display_name, tz: m.iana_tz }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
+/**
+ * O que a tela diz da hora do aluno num instante, com o dia. Vazio quando o
+ * relógio dele marca o mesmo que o dela. Em turma com fusos diferentes, uma
+ * linha por pessoa.
+ */
+export function horaDosAlunos(isoUtc: string, tzDaProfessora: string, alunos: readonly AlunoDaAula[]): string[] {
+  const relogio = (tz: string) => DateTime.fromISO(isoUtc).setZone(tz).toFormat('yyyy-LL-dd HH:mm')
+  if (alunos.every((a) => relogio(a.tz) === relogio(tzDaProfessora))) return []
+  if (new Set(alunos.map((a) => a.tz)).size === 1) {
+    return [`${alunos.length > 1 ? 'Alunos' : 'Aluno'}: ${fmtStudentLocal(isoUtc, alunos[0].tz)}`]
+  }
+  return alunos.map((a) => `${a.nome}: ${fmtStudentLocal(isoUtc, a.tz)}`)
 }
 
 // ── OS HORÁRIOS QUE ENCOSTAM EM REPOSIÇÃO PUBLICADA (migration 20261029000100) ──
