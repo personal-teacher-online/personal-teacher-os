@@ -1,5 +1,35 @@
--- A justificativa pertence ao extrato administrativo. A RLS continua
--- delimitando as linhas. O acesso direto não inclui texto livre da equipe.
+-- Extrato de reposição: a anotação da equipe (`makeup_ledger.note`) é lida só pela
+-- administração, e as aulas marcadas com crédito saem de uma conta só, a mesma na
+-- ficha e no portal.
+--
+--   1. A leitura direta de `makeup_ledger` pela API fica por coluna, sem `note`. A
+--      RLS continua delimitando as linhas.
+--   2. admin_makeup_statement: o extrato com a anotação, para a administração.
+--   3. student_credit_statement: MESMA assinatura; `note` vem sempre nula. Saldo,
+--      ordem de consumo e congelamento não mudam.
+--   4. _reserved_lessons: as aulas marcadas com crédito. É a conta única de
+--      admin_reserved_lessons (ficha) e student_reserved_lessons (portal).
+--
+-- ORDEM DE DEPLOY: esta migration primeiro, o app logo em seguida.
+--   · Migration sem o app novo: param a ficha de aluno com contrato e a exportação
+--     dos dados dele, porque a versão anterior pede `note` pela tabela. Portal,
+--     agenda, contratos e lista de alunos seguem iguais.
+--   · App novo sem a migration: param as mesmas duas telas, e a página de créditos
+--     do portal mostra o aviso de leitura com "Tentar de novo".
+-- PLANO DE VOLTA, se o app novo não subir ou a versão anterior tiver de voltar:
+--   grant select (note) on table public.makeup_ledger to authenticated;
+-- devolve a ficha e a exportação à versão anterior. As funções novas podem ficar.
+-- Com o app novo no ar, refazer a retirada:
+--   revoke select (note) on table public.makeup_ledger from authenticated;
+-- admin_reserved_credits, que a ficha anterior usa, fica no banco por isso.
+--
+-- DEPOIS DO DEPLOY: o privilégio padrão de produção dá grants que o banco local não
+-- mostra. `has_column_privilege(r, 'public.makeup_ledger', 'note', 'select')` tem de
+-- dar false para anon e authenticated, e `has_function_privilege(r, f, 'execute')`
+-- tem de dar false para anon nas quatro funções e para authenticated em
+-- `public._reserved_lessons(uuid[])`.
+
+-- 1. A leitura por coluna.
 revoke select on table public.makeup_ledger from public, anon, authenticated;
 revoke select (note) on table public.makeup_ledger from public, anon, authenticated;
 grant select (
@@ -9,11 +39,12 @@ grant select (
 
 comment on column public.makeup_ledger.note is
   'Motivo humano do lançamento (obrigatório no ajuste manual, M3-5). Anotação da '
-  'equipe: só a administração lê, por admin_makeup_statement. O portal não a mostra, '
-  'e a exportação dos dados do aluno diz que ela existe e não vai no arquivo.';
+  'equipe: no app, só a administração a lê, por admin_makeup_statement. O portal não a '
+  'mostra, e a exportação dos dados do aluno diz que ela existe e não vai no arquivo.';
 
--- `consumed_reason` é o motivo da baixa que usou o crédito, lido do ledger inteiro: a
--- ficha mostra só os lançamentos mais recentes, e a baixa pode ficar fora do corte.
+-- 2. O extrato da administração. `consumed_reason` é o motivo da baixa que usou o
+-- crédito, lido do ledger inteiro: a ficha mostra só os lançamentos mais recentes, e
+-- a baixa pode ficar fora do corte.
 create or replace function public.admin_makeup_statement(p_contract_ids uuid[])
 returns table (
   id bigint, contract_id uuid, delta integer, reason text, class_instance_id uuid,
@@ -51,8 +82,8 @@ $$;
 revoke execute on function public.admin_makeup_statement(uuid[]) from public, anon, authenticated, service_role;
 grant execute on function public.admin_makeup_statement(uuid[]) to authenticated;
 
--- Mantém a assinatura para as versões anteriores do portal. A coluna note
--- é sempre nula. O saldo, a ordem de consumo e o congelamento não mudam.
+-- 3. O extrato do portal. A coluna `note` fica na assinatura por causa da versão
+-- anterior do app.
 create or replace function public.student_credit_statement(
   p_memoria_dias int default 60
 )
@@ -155,8 +186,8 @@ $$;
 revoke execute on function public.student_credit_statement(integer) from public, anon;
 grant execute on function public.student_credit_statement(integer) to authenticated, service_role;
 
--- As aulas marcadas com crédito, UMA linha por aula. A baixa fica presa à aula em que
--- o crédito foi gasto; quem vale é a última da cadeia de remarcações.
+-- 4. As aulas marcadas com crédito, UMA linha por aula. A baixa fica presa à aula em
+-- que o crédito foi gasto; quem vale é a última da cadeia de remarcações.
 --   · Conta AULA, não crédito: duas remarcações pagas com crédito terminam numa só.
 --   · Contrato encerrado entra. A renovação com virada futura encerra o contrato na
 --     hora e mantém as aulas anteriores à virada; o encerramento cancela as futuras,
