@@ -9,7 +9,9 @@
 --   3. teacher_plan_contract_ids e a policy study_plans_teacher: a leitura do plano de
 --      estudos.
 --
--- As leituras 2 e 3 cobrem o que as telas dela mostram: contrato ativo, pausado, renovado à
+-- A leitura 2 vale para toda aula dela, sem prazo: a aula cancelada continua na agenda depois
+-- que o contrato termina, e o nome e o fuso de quem foi aluno dela ela já lê em `students`.
+-- A leitura 3 cobre o que as telas dela mostram do plano: contrato ativo, pausado, renovado à
 -- espera da virada, e encerrado há até 14 dias, porque em "Últimas 2 semanas" ela ainda
 -- aponta o conteúdo. O que vale depois desse prazo é a issue #250, e não se decide aqui.
 --
@@ -140,7 +142,6 @@ as $$
     join public.contracts c on c.id = i.contract_id
    where (select public.app_role()) in ('teacher', 'admin')
      and i.teacher_id = (select public.my_teacher_id())
-     and (c.status in ('active', 'paused') or c.ended_on >= public.business_today() - 14)
      and i.id = any (p_instances);
 $$;
 

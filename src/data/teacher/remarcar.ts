@@ -129,7 +129,7 @@ export async function lerDetalhesDasAulas(
 ): Promise<Map<string, DetalheDaAula> | null> {
   if (!aulas.length) return new Map()
   const { data, error } = await supabase.rpc('teacher_class_details', { p_instances: aulas })
-  if (error || !Array.isArray(data)) {
+  if (error || !Array.isArray(data) || data.length < aulas.length) {
     console.error('[aulas da professora · leitura dos alunos falhou]', error?.message ?? 'resposta incompleta')
     return null
   }
@@ -137,12 +137,19 @@ export async function lerDetalhesDasAulas(
 }
 
 /** Por que esta aula não muda para horário nenhum; null = pode remarcar. */
-export function impedimentoDaTroca({ efeito, min_notice_hours }: Pick<DetalheDaAula, 'efeito' | 'min_notice_hours'>): string | null {
+export function impedimentoDaTroca(
+  { efeito, min_notice_hours, students }: Pick<DetalheDaAula, 'efeito' | 'min_notice_hours' | 'students'>,
+): string | null {
   switch (efeito) {
     case 'contrato_inativo':
       // Renovado: o contrato antigo encerra na hora, e as aulas até a virada continuam nele.
-      // A administração também não troca o horário (#255). O que ela consegue é o que a frase diz.
-      return 'Esta aula ainda é do contrato anterior, que já foi renovado, e por isso não muda de horário. Se ela não puder acontecer, peça à administração: ela cancela esta aula e marca outra no contrato novo.'
+      // A administração também não troca o horário (#255). O que ela consegue é o que a frase
+      // diz: em casal, o banco só aceita aula avulsa no contrato novo depois que ele começa.
+      return `Esta aula ainda é do contrato anterior, que já foi renovado, e por isso não muda de horário. Se ela não puder acontecer, peça à administração${
+        students.length > 1
+          ? ' para cancelar. A aula nova só pode ser marcada depois que o contrato novo começar.'
+          : ': ela cancela esta aula e marca outra no contrato novo.'
+      }`
     case 'ja_comecou':
       return 'Esta aula já começou e não muda mais de horário.'
     case 'fora_do_aviso':

@@ -92,6 +92,27 @@ const remarcar = async (escolha?: string, instance = aula) => renderToStaticMark
   params: Promise.resolve({ instance }), searchParams: Promise.resolve({ escolha }),
 }))
 
+async function contratoDeDupla(label: string, pessoas: string[]): Promise<string> {
+  const [g] = await sql`insert into student_groups (label) values (${label}) returning id`
+  for (const p of pessoas) await sql`insert into student_group_members (group_id, student_id) values (${g.id}, ${p})`
+  const [c] = await sql`insert into contracts
+    (contract_type, student_group_id, teacher_id, plan_name, hourly_rate_cents,
+     monthly_reschedule_allowance, min_notice_hours, makeup_credit_expiry_days, started_on, group_tz_anchor_student)
+    values ('private_1on1', ${g.id}, ${dona.teacherId}, 'teste', 15000, 2, 24, 90,
+            public.business_today(), ${pessoas[0]}) returning id`
+  return c.id
+}
+
+/** Renova com virada em seis semanas: as aulas até lá continuam no contrato anterior. */
+async function renovar(contrato: string): Promise<string> {
+  const r = await administracao.rpc('admin_renew_contract', {
+    p_old: contrato, p_switch_on: daysFromToday(42), p_plan_name: 'teste', p_hourly_rate_cents: 15000,
+    p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 90,
+  })
+  expect(r.error).toBeNull()
+  return r.data
+}
+
 describe('Professora vinculada — lista, ficha e remarcação', () => {
   it('lista seus dois vínculos individuais e o grupo, sem contrato alheio ou preço', async () => {
     const html = await lista()
@@ -240,7 +261,7 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     await expect(ficha(c.contractId)).rejects.toThrow(/404/)
   })
 
-  it('plano e alunos da aula são lidos enquanto o contrato está nas telas dela, e até 14 dias depois do fim', async () => {
+  it('o plano é lido enquanto o contrato está nas telas dela, e até 14 dias depois do fim; os alunos da aula, sem prazo', async () => {
     const c = await createPrivateContract(sql, { teacherId: dona.teacherId })
     await sql`update students set level = 'A1' where id = ${c.studentId}`
     const criado = await administracao.rpc('generate_study_plan', { p_contract: c.contractId })
@@ -265,7 +286,7 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
       ['ended', null, false],
     ] as const) {
       await sql`update contracts set status = ${status}, ended_on = ${fim} where id = ${c.contractId}`
-      expect(await lidos(), `${status} ${fim}`).toEqual(visto ? [1, 7, 1] : [0, 0, 0])
+      expect(await lidos(), `${status} ${fim}`).toEqual(visto ? [1, 7, 1] : [0, 0, 1])
     }
 
     await sql`update contracts set status = 'active', ended_on = null where id = ${c.contractId}`
@@ -295,11 +316,7 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     expect(await lista()).not.toMatch(/Desde|A partir de/)
 
     const virada = daysFromToday(42)
-    const novo = await administracao.rpc('admin_renew_contract', {
-      p_old: c.contractId, p_switch_on: virada, p_plan_name: 'teste', p_hourly_rate_cents: 15000,
-      p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 90,
-    })
-    expect(novo.error).toBeNull()
+    const novo = await renovar(c.contractId)
     const antigo = `De ${fmtCivilDate(daysFromToday(0))} a ${fmtCivilDate(daysFromToday(41))} · ter 06:00 (horário de Cuiabá)`
     const seguinte = `A partir de ${fmtCivilDate(virada)} · ter 06:00 (horário de Cuiabá)`
 
@@ -307,13 +324,13 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     const linha = (id: string) => html.split('<li>').find((li) => li.includes(id))
     expect(linha(c.contractId)).toContain(antigo)
     expect(linha(c.contractId)).toContain('Plano criado')
-    expect(linha(novo.data)).toContain(seguinte)
-    expect(linha(novo.data)).toContain('Sem plano')
+    expect(linha(novo)).toContain(seguinte)
+    expect(linha(novo)).toContain('Sem plano')
     expect(linha(dona.contractId)).not.toMatch(/Desde|A partir de/)
     const antiga = await ficha(c.contractId)
     expect(antiga).toContain(antigo)
     expect(antiga).toContain(modulo)
-    expect(await ficha(novo.data)).toContain(seguinte)
+    expect(await ficha(novo)).toContain(seguinte)
 
     // A aula dada antes da virada continua no contrato antigo, com os módulos dele.
     const dada = await createInstanceAt(sql, c, instanteEm(daysFromToday(-1), '06:00'))
@@ -323,10 +340,10 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     expect(daAula).toContain(modulo)
 
     // Chegou o dia da virada: fica só o contrato novo, sem precisar de período.
-    await sql`update contracts set started_on = public.business_today() where id = ${novo.data}`
+    await sql`update contracts set started_on = public.business_today() where id = ${novo}`
     const depois = await lista()
     expect(depois).not.toContain(c.contractId)
-    expect(depois).toContain(novo.data)
+    expect(depois).toContain(novo)
     expect(depois).not.toMatch(/Desde|A partir de/)
     await expect(ficha(c.contractId)).rejects.toThrow(/404/)
   })
@@ -452,15 +469,9 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
 
   it('em dupla, uma linha para os dois no mesmo fuso e uma por pessoa em fusos diferentes', async () => {
     const pessoas = await Promise.all(['Europe/Lisbon', 'Europe/Lisbon'].map((tz) => createStudent(sql, tz)))
-    const [g] = await sql`insert into student_groups (label) values ('Dupla de fora') returning id`
-    for (const p of pessoas) await sql`insert into student_group_members (group_id, student_id) values (${g.id}, ${p})`
-    const [c] = await sql`insert into contracts
-      (contract_type, student_group_id, teacher_id, plan_name, hourly_rate_cents,
-       monthly_reschedule_allowance, min_notice_hours, makeup_credit_expiry_days, started_on, group_tz_anchor_student)
-      values ('private_1on1', ${g.id}, ${dona.teacherId}, 'teste', 15000, 2, 24, 90,
-              public.business_today(), ${pessoas[0]}) returning id`
+    const contrato = await contratoDeDupla('Dupla de fora', pessoas)
     const inicio = instanteEm(daysFromToday(4), '18:00')
-    const id = await createInstanceAt(sql, { contractId: c.id, teacherId: dona.teacherId }, inicio)
+    const id = await createInstanceAt(sql, { contractId: contrato, teacherId: dona.teacherId }, inicio)
     const juntos = await remarcar('t' + destino, id)
     expect(juntos).toContain(`Alunos: ${fmtStudentLocal(destino, 'Europe/Lisbon')}`)
     expect(juntos).toContain('Ao confirmar, os alunos são avisados por e-mail e WhatsApp.')
@@ -474,6 +485,26 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     for (const painel of [html, await abrirPainel({ aba: 'aulas' }), await abrirPainel({ d: daysFromToday(4) })]) {
       expect(painel).toContain(`${nome(pessoas[0])}: ${fmtStudentLocal(inicio, 'Europe/Lisbon')}`)
       expect(painel).toContain(`${nome(pessoas[1])}: ${fmtStudentLocal(inicio, 'America/Cuiaba')}`)
+    }
+  })
+
+  it('aula cancelada de contrato que terminou há semanas continua com a hora do aluno, em Aulas e na grade', async () => {
+    const c = await createPrivateContract(sql, { teacherId: dona.teacherId, tz: 'Europe/Lisbon' })
+    const dia = daysFromToday(3)
+    const inicio = instanteEm(dia, '11:00')
+    await createInstanceAt(sql, c, inicio)
+    await sql`update class_instances set state = 'cancelled' where contract_id = ${c.contractId}`
+    await sql`update contracts set started_on = ${daysFromToday(-90)}, status = 'ended', ended_on = ${daysFromToday(-20)}
+      where id = ${c.contractId}`
+    // O cadastro de quem foi aluno dela ela já lê sem prazo, e por isso a hora também não tem.
+    const cadastro = await sessao.from('students').select('display_name, iana_tz').eq('id', c.studentId).single()
+    expect(cadastro.data?.iana_tz).toBe('Europe/Lisbon')
+    const aluno = cadastro.data!.display_name
+    const aulas = (await abrirPainel({ aba: 'aulas' })).split('<li').find((li) => li.includes(aluno))
+    const grade = (await abrirPainel({ d: dia })).split('<details').filter((e) => e.includes(aluno)).join('')
+    for (const [tela, html] of Object.entries({ aulas, grade })) {
+      expect(html, tela).toContain('cancelada')
+      expect(html, tela).toContain(`Aluno: ${fmtStudentLocal(inicio, 'Europe/Lisbon')}`)
     }
   })
 
@@ -522,26 +553,41 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     await sql`update contracts set min_notice_hours = 24 where id = ${c.contractId}`
 
     // Renovado com virada depois da aula: ela continua no contrato anterior.
-    const novo = await administracao.rpc('admin_renew_contract', {
-      p_old: c.contractId, p_switch_on: daysFromToday(42), p_plan_name: 'teste', p_hourly_rate_cents: 15000,
-      p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 90,
-    })
-    expect(novo.error).toBeNull()
+    await renovar(c.contractId)
     expect(await recusa('já foi renovado')).toContain('não está ativo')
+  })
 
-    // O que a tela manda pedir à administração é o que o banco aceita dela hoje.
-    expect(await remarcar(undefined, id)).toContain('ela cancela esta aula e marca outra no contrato novo')
-    const outroDia = instanteEm(daysFromToday(6), '10:00')
-    const mover = await administracao.rpc('admin_reschedule_to_new_time', {
-      p_instance: id, p_starts_at_utc: outroDia, p_courtesy_note: 'viagem', p_requested_by: 'school',
-    })
-    expect(mover.error?.message).toContain('não está ativo')
-    const cancelar = await administracao.rpc('cancel_class', { p_instance: id, p_cancelled_by: 'student' })
-    expect(cancelar.error).toBeNull()
-    const marcar = await administracao.rpc('admin_create_single_class', {
-      p_contract: novo.data, p_starts_at_utc: outroDia, p_duration_min: 45, p_kind: 'courtesy',
-    })
-    expect(marcar.error).toBeNull()
+  it('aula de contrato renovado: o que a tela manda pedir à administração é o que o banco aceita dela hoje', async () => {
+    const duas = await Promise.all([createStudent(sql), createStudent(sql)])
+    const individual = (await createPrivateContract(sql, { teacherId: dona.teacherId })).contractId
+    const casal = await contratoDeDupla('Casal da renovação', duas)
+    for (const [contrato, hora, emCasal] of [[individual, '11:00', false], [casal, '12:00', true]] as const) {
+      const c = { contractId: contrato, teacherId: dona.teacherId }
+      await createSlot(sql, c, { weekday: 1, localTime: hora, tz: 'America/Cuiaba', activeFrom: daysFromToday(0) })
+      const id = await createInstanceAt(sql, c, instanteEm(daysFromToday(4), hora))
+      const novo = await renovar(contrato)
+      const tela = await remarcar(undefined, id)
+      expect(tela.includes('ela cancela esta aula e marca outra no contrato novo'), hora).toBe(!emCasal)
+      expect(tela.includes('A aula nova só pode ser marcada depois que o contrato novo começar'), hora).toBe(emCasal)
+
+      const outroDia = instanteEm(daysFromToday(6), hora)
+      const mover = await administracao.rpc('admin_reschedule_to_new_time', {
+        p_instance: id, p_starts_at_utc: outroDia, p_courtesy_note: 'viagem', p_requested_by: 'school',
+      })
+      expect(mover.error?.message, hora).toContain('não está ativo')
+      const cancelar = await administracao.rpc('cancel_class', { p_instance: id, p_cancelled_by: 'student' })
+      expect(cancelar.error, hora).toBeNull()
+      const marcar = () => administracao.rpc('admin_create_single_class', {
+        p_contract: novo, p_starts_at_utc: outroDia, p_duration_min: 45, p_kind: 'courtesy',
+      })
+      if (emCasal) {
+        expect((await marcar()).error?.message).toContain('zona IANA')
+        // Chegou o dia da virada: a mesma aula é aceita.
+        await sql`update contracts set started_on = public.business_today() where id = ${novo}`
+        await sql`update recurring_slots set active_from = public.business_today() where contract_id = ${novo}`
+      }
+      expect((await marcar()).error, hora).toBeNull()
+    }
   })
 
   it('avisa se a escolha perdeu a vaga e mantém os outros horários disponíveis', async () => {

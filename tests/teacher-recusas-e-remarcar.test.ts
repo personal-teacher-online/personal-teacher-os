@@ -271,14 +271,23 @@ describe('a hora do aluno ao lado da dela', () => {
 })
 
 describe('o efeito do banco vira frase, e a tela não decide', () => {
-  const frase = (efeito: string) => impedimentoDaTroca({ efeito, min_notice_hours: 48 })
+  const pessoa = { display_name: 'Ana', iana_tz: 'America/Cuiaba' }
+  const frase = (efeito: string, students = [pessoa]) => impedimentoDaTroca({ efeito, min_notice_hours: 48, students })
 
   it('cada recusa do banco tem a sua frase, sem o código interno', () => {
     const recusas = ['contrato_inativo', 'ja_comecou', 'fora_do_aviso', 'nao_agendada', 'nao_remarcavel']
-    const frases = recusas.map(frase)
+    const frases = recusas.map((r) => frase(r))
     expect(new Set(frases).size).toBe(recusas.length)
     for (const f of frases) expect(f).toMatch(/^[A-ZÀ-Ú][^_]+\.$/)
     expect(frase('fora_do_aviso')).toContain('menos de 48 h')
+  })
+
+  it('contrato renovado: em casal, a aula nova só é marcada depois que o contrato novo começa, e a frase diz', () => {
+    expect(frase('contrato_inativo')).toContain('marca outra no contrato novo')
+    const casal = frase('contrato_inativo', [pessoa, { ...pessoa, display_name: 'Beto' }])
+    expect(casal).toContain('peça à administração para cancelar')
+    expect(casal).toContain('só pode ser marcada depois que o contrato novo começar')
+    expect(casal).not.toContain('marca outra')
   })
 
   it('efeito que libera, ou que a tela ainda não conhece, não fecha a lista: quem recusa é a troca', () => {
@@ -286,7 +295,7 @@ describe('o efeito do banco vira frase, e a tela não decide', () => {
     expect(frase('efeito_novo')).toBeNull()
   })
 
-  it('sem aula não há o que ler; resposta que não é lista é falha de leitura', async () => {
+  it('sem aula não há o que ler; resposta que não é lista, ou que não traz todas, é falha de leitura', async () => {
     const rpc = vi.fn(async (): Promise<unknown> => ({ data: 45, error: null }))
     const client = { rpc } as unknown as SupabaseClient
     expect(await lerDetalhesDasAulas(client, [])).toEqual(new Map())
@@ -294,6 +303,10 @@ describe('o efeito do banco vira frase, e a tela não decide', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await lerDetalhesDasAulas(client, ['a1'])).toBeNull()
     expect(spy).toHaveBeenCalledTimes(1)
+    // Aula pedida que não voltou ficaria na tela sem a hora do aluno e sem aviso.
+    rpc.mockResolvedValue({ data: [{ instance_id: 'a1', efeito: 'remarcavel', min_notice_hours: 24, students: [pessoa] }], error: null })
+    expect(await lerDetalhesDasAulas(client, ['a1', 'a2'])).toBeNull()
+    expect((await lerDetalhesDasAulas(client, ['a1']))?.get('a1')?.students).toEqual([pessoa])
     spy.mockRestore()
   })
 })
