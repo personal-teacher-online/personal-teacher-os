@@ -8,7 +8,7 @@
 // Tudo acontece numa transação desfeita no fim: nenhum contrato sorteado fica na bancada.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Sql } from 'postgres'
-import { connect, createStudent, createTeacher } from './helpers/db'
+import { connect, createStudent, createTeacher, daysFromToday, instanteEm } from './helpers/db'
 
 const HISTORICOS = 400
 const SEMENTE = 20261218
@@ -26,6 +26,8 @@ interface Linha {
   minutos: number | null
   origem: Linha | null
   devolve: Linha | null
+  /** no crédito de um relançamento, a baixa gravada junto com ele */
+  move: Linha | null
 }
 
 interface Unidade {
@@ -45,12 +47,15 @@ const porEntrada = (a: Linha, b: Linha) => a.inicio - b.inicio || a.gravada - b.
 /**
  * A conta de referência: as linhas antigas pela data, as outras na ordem de gravação. Cada baixa
  * tira a própria origem; se ela já saiu, ou não há origem, tira o que vence primeiro entre os
- * créditos que valiam no dia da baixa; sem nenhum, nada sai.
+ * créditos que valiam no dia da baixa; sem nenhum, nada sai. O relançamento MOVE um crédito: se a
+ * baixa dele não tirou nada, o crédito novo não nasce.
  */
-function contaDeReferencia(linhas: Linha[]): Unidade[] {
+function contaDeReferencia(linhas: Linha[]) {
   const emOrdem = [...linhas.filter((l) => l.antiga).sort(porEntrada), ...linhas.filter((l) => !l.antiga)]
   const fila: Unidade[] = []
+  const noVazio = new Set<Linha>()
   for (const l of emOrdem) {
+    if (l.move && noVazio.has(l.move)) continue
     for (let n = 0; n < Math.abs(l.delta); n++) {
       if (l.delta > 0) {
         fila.push({ de: l, vence: l.vence ?? 'infinity' })
@@ -61,9 +66,10 @@ function contaDeReferencia(linhas: Linha[]): Unidade[] {
         .sort((a, b) => a.vence.localeCompare(b.vence) || porEntrada(a.de, b.de))
       const sai = fila.find((u) => u.de === l.origem) ?? validas[0]
       if (sai) fila.splice(fila.indexOf(sai), 1)
+      else noVazio.add(l)
     }
   }
-  return fila.sort((a, b) => porEntrada(a.de, b.de))
+  return { fila: fila.sort((a, b) => porEntrada(a.de, b.de)), noVazio }
 }
 
 /** Gerador pequeno e repetível (mulberry32): a mesma semente dá sempre os mesmos históricos. */
@@ -85,7 +91,9 @@ function sorteio(semente: number) {
 function sortearHistorico(s: ReturnType<typeof sorteio>, agora: number): Linha[] {
   const linhas: Linha[] = []
   const gravar = (l: Partial<Linha> & Pick<Linha, 'delta' | 'reason' | 'inicio'>) => {
-    linhas.push({ antiga: false, vence: null, minutos: null, origem: null, devolve: null, ...l, gravada: linhas.length })
+    linhas.push({
+      antiga: false, vence: null, minutos: null, origem: null, devolve: null, move: null, ...l, gravada: linhas.length,
+    })
     return linhas[linhas.length - 1]
   }
   const vence = (inicio: number) => diaCivil(inicio + s.um([1, 4, 15, 40, 90, 250]) * DIA)
@@ -115,8 +123,11 @@ function sortearHistorico(s: ReturnType<typeof sorteio>, agora: number): Linha[]
     const inicio =
       recentes.length > 0 && s.chance(0.35) ? s.um(recentes).inicio - s.entre(1, 900) * 60_000 : relogio
     const creditos = linhas.filter((l) => l.delta > 0)
-    const vivas = contaDeReferencia(linhas).filter((u) => u.vence >= diaCivil(inicio))
-    const passo = creditos.length === 0 ? 'credito' : s.um(['credito', 'credito', 'baixa', 'baixa', 'baixa', 'ajuste', 'prorroga', 'devolve'])
+    const vivas = contaDeReferencia(linhas).fila.filter((u) => u.vence >= diaCivil(inicio))
+    const passo =
+      creditos.length === 0
+        ? 'credito'
+        : s.um(['credito', 'credito', 'baixa', 'baixa', 'baixa', 'ajuste', 'prorroga', 'retoma', 'devolve'])
     if (passo === 'credito') {
       const semPrazo = s.chance(0.1)
       gravar({
@@ -135,10 +146,20 @@ function sortearHistorico(s: ReturnType<typeof sorteio>, agora: number): Linha[]
     // O vínculo é o crédito que vence primeiro, como o app grava, ou qualquer um que já exista:
     // a conta tem de fechar também quando a origem apontada já saiu.
     const primeira = [...vivas].sort((a, b) => a.vence.localeCompare(b.vence))[0]
-    const origem = primeira && s.chance(0.6) ? primeira.de : s.um(creditos)
-    gravar({ delta: -1, reason: passo === 'baixa' ? 'spend_reschedule' : 'manual_adjust', inicio, origem })
-    if (passo === 'prorroga') {
-      gravar({ delta: 1, reason: 'manual_adjust', inicio, vence: vence(inicio), minutos: origem.minutos })
+    const escolher = () => (primeira && s.chance(0.6) ? primeira.de : s.um(creditos))
+    if (passo === 'baixa' || passo === 'ajuste') {
+      gravar({ delta: -1, reason: passo === 'baixa' ? 'spend_reschedule' : 'manual_adjust', inicio, origem: escolher() })
+      continue
+    }
+    // Relançamento: a baixa e o crédito novo, juntos. A retomada de uma pausa grava vários em
+    // seguida, e às vezes um crédito sozinho, o que venceu durante a pausa e renasce.
+    for (let pares = passo === 'retoma' ? s.entre(1, 3) : 1; pares > 0; pares--) {
+      const origem = escolher()
+      const move = gravar({ delta: -1, reason: 'manual_adjust', inicio, origem })
+      gravar({ delta: 1, reason: 'manual_adjust', inicio, vence: vence(inicio), minutos: origem.minutos, move })
+    }
+    if (passo === 'retoma' && s.chance(0.5)) {
+      gravar({ delta: 1, reason: 'manual_adjust', inicio, vence: vence(inicio), minutos: minutos() })
     }
   }
   return linhas
@@ -153,7 +174,8 @@ afterAll(() => sql.end())
 describe('o saldo do banco contra a conta de referência', () => {
   it(`${HISTORICOS} históricos sorteados sobram com as mesmas unidades, prazos e minutos`, async () => {
     const s = sorteio(SEMENTE)
-    const agora = Date.now()
+    // Hora fixa: com a mesma semente, os históricos saem iguais em qualquer hora do dia.
+    const agora = Date.parse(instanteEm(daysFromToday(-1), '12:00'))
     const historicos = Array.from({ length: HISTORICOS }, () => sortearHistorico(s, agora))
 
     const desfazer = new Error('desfaz a transação do teste')
@@ -212,7 +234,7 @@ describe('o saldo do banco contra a conta de referência', () => {
 
     const porContrato = new Map(doBanco.map((l) => [l.contrato, l]))
     const divergencias = historicos.flatMap((h, i) => {
-      const esperada = contaDeReferencia(h)
+      const esperada = contaDeReferencia(h).fila
       const banco = porContrato.get(contratos[i])!
       const fila = esperada.map((u) => `${idDe.get(u.de)} ${u.vence} ${u.de.minutos ?? 0}`)
       const saldo = esperada.filter((u) => u.vence >= banco.hoje).length
@@ -235,11 +257,15 @@ describe('o saldo do banco contra a conta de referência', () => {
       'baixa gravada depois e datada antes da origem': quantos((h) => h.some(invertida)),
       'mais de uma assim no mesmo contrato': quantos((h) => h.filter(invertida).length > 1),
       'duas baixas na mesma origem': quantos(repetida),
-      'validade estendida': quantos((h) => h.some((l, i) => l.delta > 0 && h[i - 1]?.origem && h[i - 1].inicio === l.inicio)),
+      relançamento: quantos((h) => h.some((l) => l.move)),
+      'relançamento sem crédito para mover': quantos((h) => {
+        const { noVazio } = contaDeReferencia(h)
+        return h.some((l) => l.move && noVazio.has(l.move))
+      }),
       devolução: quantos((h) => h.some((l) => l.devolve)),
       'ajuste negativo': quantos((h) => h.some((l) => l.delta < 0 && l.reason === 'manual_adjust')),
-      'vencido sem uso': quantos((h) => contaDeReferencia(h).some((u) => u.vence < diaCivil(agora))),
-      'sem prazo': quantos((h) => contaDeReferencia(h).some((u) => u.vence === 'infinity')),
+      'vencido sem uso': quantos((h) => contaDeReferencia(h).fila.some((u) => u.vence < diaCivil(agora))),
+      'sem prazo': quantos((h) => contaDeReferencia(h).fila.some((u) => u.vence === 'infinity')),
     }
     for (const [situacao, n] of Object.entries(cobertura)) {
       expect(n, `${situacao}: ${n} de ${HISTORICOS}`).toBeGreaterThan(HISTORICOS / 20)

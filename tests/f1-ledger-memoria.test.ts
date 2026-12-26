@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Sql } from 'postgres'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { clientAs, createAuthUser } from './helpers/auth'
+import { sqlDaMigration } from './helpers/definicao-da-funcao'
 import {
   connect,
   createInstance,
@@ -117,36 +118,60 @@ describe('ordem de consumo dos créditos de reposição', () => {
     expect(restantes).toEqual([{ duration_min: 45 }])
   })
 
-  /** Linhas na ordem em que foram gravadas. `ha` diz há quantos dias a transação começou; `origem`, a linha que a
-   *  baixa aponta, contada a partir de 1. */
-  async function gravar(contractId: string, linhas: { ha: number; vence?: number; origem?: number }[]) {
+  interface Gravada {
+    /** há quantos dias a transação começou; o mesmo número é a mesma transação */
+    ha: number
+    vence?: number
+    /** a linha que a baixa aponta, contada a partir de 1 */
+    origem?: number
+    motivo?: 'spend_reschedule' | 'manual_adjust'
+  }
+
+  /** Grava as linhas na ordem dada e devolve os ids. */
+  async function gravar(contractId: string, linhas: Gravada[]) {
+    const agora = Date.now()
     const ids: number[] = []
-    for (const { ha, vence, origem } of linhas) {
+    for (const { ha, vence, origem, motivo } of linhas) {
       const [row] = await sql`
         insert into makeup_ledger (contract_id, delta, reason, expires_on, consumes_ledger_id, created_at)
-        values (${contractId}, ${vence == null ? -1 : 1}, 'manual_adjust',
+        values (${contractId}, ${vence == null ? -1 : 1}, ${motivo ?? (vence == null ? 'spend_reschedule' : 'manual_adjust')},
                 ${vence == null ? null : daysFromToday(vence)}, ${origem ? ids[origem - 1] : null},
-                now() - make_interval(days => ${ha}))
+                ${new Date(agora - ha * 86_400_000).toISOString()})
         returning id`
       ids.push(Number(row.id))
     }
     return ids
   }
 
-  // Cada baixa vale uma unidade, também quando duas apontam o mesmo crédito.
-  it.each<[string, { ha: number; vence?: number; origem?: number }[], number[]]>([
+  /** O par que o banco grava ao estender uma validade: a baixa do crédito e o crédito novo. */
+  const estender = (ha: number, origem: number, vence: number): Gravada[] => [
+    { ha, origem, motivo: 'manual_adjust' }, { ha, vence },
+  ]
+
+  // Duas baixas no mesmo crédito: a segunda tira o que vence primeiro entre os gravados antes dela.
+  it.each<[string, Gravada[], number[]]>([
     [
       'a segunda baixa do mesmo crédito consome o outro',
       [{ ha: 9, vence: 60 }, { ha: 6, vence: 30 }, { ha: 7, origem: 2 }, { ha: 3, origem: 2 }],
       [],
     ],
     [
-      'estender a validade de um crédito já usado não soma unidade',
-      [
-        { ha: 9, vence: 60 }, { ha: 6, vence: 30 }, { ha: 7, origem: 2 },
-        { ha: 3, origem: 2 }, { ha: 3, vence: 90 },
-      ],
+      'estender a validade de um crédito já usado move o outro, sem somar unidade',
+      [{ ha: 9, vence: 60 }, { ha: 6, vence: 30 }, { ha: 7, origem: 2 }, ...estender(3, 2, 90)],
       [5],
+    ],
+    [
+      'sem outro crédito para mover, a extensão não cria um',
+      [{ ha: 6, vence: 30 }, { ha: 7, origem: 1 }, ...estender(3, 1, 90)],
+      [],
+    ],
+    [
+      'nem quando a extensão começou antes de linhas já gravadas',
+      [
+        { ha: 6, vence: 30 }, { ha: 7, origem: 1 }, { ha: 2, vence: 60 }, { ha: 1, origem: 3 },
+        ...estender(3, 1, 90),
+      ],
+      [],
     ],
     [
       'a baixa alcança o crédito gravado antes dela, mesmo com data posterior',
@@ -164,6 +189,33 @@ describe('ordem de consumo dos créditos de reposição', () => {
     const fila = await sql`select ledger_id from public._makeup_remaining_credits(${contractId})`
     expect(fila.map((l) => Number(l.ledger_id))).toEqual(restam.map((n) => ids[n - 1]))
     expect(await balance(contractId)).toBe(restam.length)
+  })
+
+  /** A consulta (b) do cabeçalho da migration, como quem faz o deploy a copia. */
+  function conferenciaDoDeploy(): string {
+    const migration = sqlDaMigration('20261218000100_reposicao_baixa_antes_da_origem.sql')
+    return /^-- +b\) .*\n((?:--.*\n)*?--.*;)$/m.exec(migration)![1].replace(/^--/gm, '')
+  }
+
+  // O limite escrito na migration: a conta é por contrato, e aqui a baixa fica num e o crédito no outro.
+  it('crédito já usado e levado para outro contrato conta no destino, e a conferência do deploy acusa a origem', async () => {
+    const origem = await createPrivateContract(sql)
+    const destino = await createPrivateContract(sql, { studentId: origem.studentId })
+    const [baixa, credito] = estender(3, 1, 30)
+    await gravar(origem.contractId, [{ ha: 6, vence: 30 }, { ha: 7, origem: 1 }, baixa])
+    await gravar(destino.contractId, [credito])
+    expect(await balance(origem.contractId)).toBe(0)
+    expect(await balance(destino.contractId), 'o resultado aceito').toBe(1)
+
+    const acusados = (await sql.unsafe(conferenciaDoDeploy())).map((c) => c.id)
+    expect(acusados).toContain(origem.contractId)
+    expect(acusados).not.toContain(destino.contractId)
+
+    const acerto = await admin.rpc('admin_makeup_adjust', {
+      p_contract: destino.contractId, p_delta: -1, p_note: 'crédito que já tinha virado aula',
+    })
+    expect(acerto.error).toBeNull()
+    expect(await balance(destino.contractId)).toBe(0)
   })
 })
 
