@@ -140,32 +140,89 @@ $$;
 revoke execute on function public.student_credit_statement(integer) from public, anon;
 grant execute on function public.student_credit_statement(integer) to authenticated, service_role;
 
--- A reposição já marcada saiu do saldo. Seguir as trocas de horário até
--- a aula vigente, com a RLS do aluno em cada etapa. UNION elimina ciclos.
-create or replace function public.student_reserved_lessons()
-returns table (instance_id uuid, starts_at_utc timestamptz, duration_min integer, paused boolean)
+-- As aulas marcadas com crédito, UMA linha por aula. A baixa fica presa à aula em que
+-- o crédito foi gasto; quem vale é a última da cadeia de remarcações.
+--   · Conta AULA, não crédito: duas remarcações pagas com crédito terminam numa só.
+--   · Contrato encerrado entra. A renovação com virada futura encerra o contrato na
+--     hora e mantém as aulas anteriores à virada; o encerramento cancela as futuras,
+--     então basta ser futura e estar agendada.
+--   · Em contrato pausado entra também a aula cuja data passou dentro da pausa: ela só
+--     tem desfecho na retomada, e até lá não some das telas. A data é comparada como
+--     em resume_contract.
+create or replace function public._reserved_lessons(p_contract_ids uuid[])
+returns table (
+  contract_id uuid, instance_id uuid, starts_at_utc timestamptz, duration_min integer,
+  paused boolean, past boolean
+)
 language sql stable security invoker
 set search_path = public, pg_temp
 as $$
-  with recursive cadeia (contrato, aula, em_pausa) as (
-    select ml.contract_id, ml.class_instance_id, ct.status = 'paused'
+  with recursive cadeia (contrato, aula) as (
+    select ml.contract_id, ml.class_instance_id
       from public.makeup_ledger ml
-      join public.contracts ct on ct.id = ml.contract_id
-     where (select public.app_role()) = 'student'
-       and ct.id in (select public.my_contract_ids())
-       and ct.status in ('active', 'paused')
+     where ml.contract_id = any (p_contract_ids)
        and ml.delta < 0 and ml.class_instance_id is not null
+    -- UNION: cada aula entra uma vez, e um ciclo não gira.
     union
-    select c.contrato, f.id, c.em_pausa
+    select c.contrato, f.id
       from cadeia c
       join public.class_instances f on f.reschedule_of = c.aula and f.contract_id = c.contrato
   )
-  select ci.id, ci.starts_at_utc, (extract(epoch from ci.ends_at_utc - ci.starts_at_utc) / 60)::int, c.em_pausa
+  select c.contrato, ci.id, ci.starts_at_utc,
+         (extract(epoch from ci.ends_at_utc - ci.starts_at_utc) / 60)::int,
+         ct.status = 'paused',
+         ci.starts_at_utc < now()
     from cadeia c
     join public.class_instances ci on ci.id = c.aula and ci.contract_id = c.contrato
-   where ci.state = 'scheduled' and ci.starts_at_utc >= now()
-   order by ci.starts_at_utc, ci.id;
+    join public.contracts ct on ct.id = c.contrato
+   where ci.state = 'scheduled'
+     and (ci.starts_at_utc >= now()
+          or (ct.status = 'paused'
+              and (ci.starts_at_utc at time zone public.business_tz())::date >= (
+                select min(cp.paused_on)
+                  from public.contract_pauses cp
+                 where cp.contract_id = ct.id and cp.resumed_on is null)));
 $$;
 
-revoke execute on function public.student_reserved_lessons() from public, anon, authenticated, service_role;
-grant execute on function public.student_reserved_lessons() to authenticated;
+create or replace function public.admin_reserved_lessons(p_contract_ids uuid[])
+returns table (
+  contract_id uuid, instance_id uuid, starts_at_utc timestamptz, duration_min integer,
+  paused boolean, past boolean
+)
+language plpgsql stable security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if public.app_role() is distinct from 'admin' then
+    raise exception 'Acesso restrito à administração' using errcode = '42501';
+  end if;
+  return query
+  select r.contract_id, r.instance_id, r.starts_at_utc, r.duration_min, r.paused, r.past
+    from public._reserved_lessons(p_contract_ids) r
+   order by r.starts_at_utc, r.instance_id;
+end;
+$$;
+
+-- Só os contratos de quem está logado: a mesma régua da RLS (my_contract_ids).
+create or replace function public.student_reserved_lessons()
+returns table (
+  instance_id uuid, starts_at_utc timestamptz, duration_min integer, paused boolean, past boolean
+)
+language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select r.instance_id, r.starts_at_utc, r.duration_min, r.paused, r.past
+    from public._reserved_lessons(array(select public.my_contract_ids())) r
+   where (select public.app_role()) = 'student'
+   order by r.starts_at_utc, r.instance_id;
+$$;
+
+revoke execute on function
+  public._reserved_lessons(uuid[]),
+  public.admin_reserved_lessons(uuid[]),
+  public.student_reserved_lessons()
+from public, anon, authenticated, service_role;
+grant execute on function
+  public.admin_reserved_lessons(uuid[]),
+  public.student_reserved_lessons()
+to authenticated;

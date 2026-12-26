@@ -32,7 +32,7 @@ import {
   unlinkPayerAction,
 } from '@/app/admin/alunos/actions'
 import { AtualizacoesDoBriefing, HistoricoDeRevisoes, RespostasDoBriefing } from './briefing-leitura'
-import { Lapis, Linha, Linhas, Pares, Secao } from './pecas'
+import { AulasSuspensas, Lapis, Linha, Linhas, Pares, Secao } from './pecas'
 
 /* ========================================================================== */
 /* Visão geral                                                                 */
@@ -478,18 +478,15 @@ export function AbaCreditos({ ficha }: { ficha: FichaDoAluno }) {
           {[
             ['Para agendar', creditos.disponiveis],
             ['Agendadas', creditos.agendados],
+            ...(creditos.parados > 0 ? [['Em pausa', creditos.parados]] : []),
           ].map(([rotulo, quantidade]) => (
-            <div key={rotulo} className="flex flex-col-reverse rounded-lg bg-ac-wash p-3">
+            <div key={rotulo} className="flex flex-col-reverse rounded-lg bg-ac-wash p-3 last:odd:col-span-2">
               <dt className="text-sm font-medium text-ink-900">{rotulo}</dt>
               <dd className="text-3xl font-semibold text-ink-900 tabular-nums">{quantidade}</dd>
             </div>
           ))}
         </dl>
-        {creditos.suspensas > 0 && (
-          <p className="text-sm font-medium text-ink-900">
-            {creditos.suspensas === 1 ? '1 reserva suspensa' : `${creditos.suspensas} reservas suspensas`}
-          </p>
-        )}
+        <AulasSuspensas aulas={creditos.suspensas} />
         {Array.from(grupos.values()).map(({ credito: c, quantidade }) => (
           <div key={c.ledgerId} className="flex flex-col items-start gap-2 border-line [&+div]:border-t [&+div]:pt-4">
             {variosContratos && <p className="text-sm font-medium text-ink-600">{c.plano}</p>}

@@ -1,13 +1,23 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import CreditosPage from '@/app/portal/creditos/page'
+import { AbaCreditos } from '@/components/admin/alunos/ficha/abas'
 import { getStudentFile } from '@/data/admin/ficha'
+import { fmtLocal } from '@/lib/format'
 import { buildStudentExport } from '@/lib/lgpd/export'
 import { extratoDeCreditos, reposicoesDoPortal } from '@/lib/portal/data'
 import { clientAs, createAuthUser } from './helpers/auth'
-import { connect, createPrivateContract, daysFromToday, instanteEm } from './helpers/db'
+import {
+  connect,
+  createInstanceAt,
+  createPrivateContract,
+  daysFromToday,
+  instanteEm,
+  nomeDeConfirmacao,
+} from './helpers/db'
 
 const sql = connect(5)
 const privada = 'Justificativa exclusiva da equipe'
@@ -28,22 +38,53 @@ async function ficha(studentId: string) {
   return (await getStudentFile(studentId))?.creditos
 }
 
+/** A aba Créditos da ficha, como a administração a vê. */
+async function abaCreditos(studentId: string) {
+  sessao = admin
+  return renderToStaticMarkup(h(AbaCreditos, { ficha: (await getStudentFile(studentId))! }))
+}
+
 beforeAll(async () => {
   admin = await clientAs(await createAuthUser(sql, 'admin', 'Admin reposições'), 'admin')
 })
 afterAll(() => sql.end())
 
-async function preparar() {
-  const { studentId, contractId, teacherId } = await createPrivateContract(sql)
+/** A sessão de uma aluna, ligada ao cadastro quando há um. */
+async function entrarComoAluna(studentId?: string) {
   const uid = await createAuthUser(sql, 'student', 'Aluna reposições')
-  await sql`update students set profile_id = ${uid} where id = ${studentId}`
-  const aluna = await clientAs(uid, 'student')
+  if (studentId) await sql`update students set profile_id = ${uid} where id = ${studentId}`
+  return clientAs(uid, 'student')
+}
+
+async function preparar({ creditos = 1, allowance = 4 } = {}) {
+  const { studentId, contractId, teacherId } = await createPrivateContract(sql, { allowance })
+  const aluna = await entrarComoAluna(studentId)
   const { error } = await admin.rpc('admin_makeup_adjust', {
-    p_contract: contractId, p_delta: 1, p_expires_on: daysFromToday(60),
+    p_contract: contractId, p_delta: creditos, p_expires_on: daysFromToday(60),
     p_duration_min: 60, p_note: privada,
   })
   expect(error).toBeNull()
   return { aluna, studentId, contractId, teacherId }
+}
+
+type Preparada = Awaited<ReturnType<typeof preparar>>
+
+/** Abre um horário às 15h e o ocupa como a aluna: remarca a aula dada ou, sem ela, agenda uma reposição. */
+async function agendar({ aluna, contractId, teacherId }: Preparada, emDias: number, remarcar?: string) {
+  const quando = instanteEm(daysFromToday(emDias), '15:00')
+  const janela = await admin.rpc('publish_reschedule_window', {
+    p_teacher: teacherId, p_starts_at_utc: quando,
+  })
+  expect(janela.error).toBeNull()
+  const marcada = await aluna.rpc('book_reschedule_window', {
+    p_window: janela.data, ...(remarcar ? { p_instance: remarcar } : { p_contract: contractId }),
+  })
+  expect(marcada.error).toBeNull()
+  return { aula: marcada.data as string, quando }
+}
+
+async function pausar(contractId: string) {
+  expect((await admin.rpc('pause_contract', { p_contract: contractId })).error).toBeNull()
 }
 
 describe('Reposições e privacidade da ficha', () => {
@@ -94,45 +135,139 @@ describe('Reposições e privacidade da ficha', () => {
   })
 
   it('depois de agendar, só a dona vê a reposição marcada e o saldo disponível fica vazio', async () => {
-    const { aluna, contractId, teacherId, studentId } = await preparar()
+    const c = await preparar()
+    const { aluna, contractId, studentId } = c
     expect(await ficha(studentId)).toMatchObject({ disponiveis: 1, agendados: 0 })
     const outra = await preparar()
-    const janela = await admin.rpc('publish_reschedule_window', {
-      p_teacher: teacherId, p_starts_at_utc: instanteEm(daysFromToday(4), '15:00'),
-    })
-    expect(janela.error).toBeNull()
-    const reserva = await aluna.rpc('book_reschedule_window', {
-      p_window: janela.data, p_contract: contractId,
-    })
-    expect(reserva.error).toBeNull()
+    const { aula, quando } = await agendar(c, 4)
     expect(await extratoDeCreditos(aluna)).toMatchObject({ erro: false, dado: { vivos: [] } })
     const marcadas = await aluna.rpc('student_reserved_lessons')
     expect(marcadas.error).toBeNull()
-    expect(marcadas.data).toMatchObject([{ instance_id: reserva.data, duration_min: 60 }])
+    expect(marcadas.data).toMatchObject([{ instance_id: aula, duration_min: 60, paused: false, past: false }])
     expect((await outra.aluna.rpc('student_reserved_lessons')).data).toEqual([])
-    expect(await ficha(studentId)).toMatchObject({ disponiveis: 0, agendados: 1 })
+    expect(await ficha(studentId)).toMatchObject({ disponiveis: 0, agendados: 1, suspensas: [] })
     const html = await portal(aluna)
     expect(html).toContain('Nenhuma reposição disponível')
-    expect(html).toContain(`/portal/aula/${reserva.data}`)
+    expect(html).toContain(`/portal/aula/${aula}`)
     expect(html).not.toContain('Agendar reposição')
 
-    expect((await admin.rpc('pause_contract', { p_contract: contractId })).error).toBeNull()
-    expect(await ficha(studentId)).toMatchObject({ disponiveis: 0, agendados: 0, suspensas: 1 })
+    await pausar(contractId)
+    expect(await ficha(studentId)).toMatchObject({
+      disponiveis: 0, agendados: 0, suspensas: [{ id: aula, passou: false }],
+    })
     const pausa = await portal(aluna)
-    expect(pausa).toContain('1 reserva suspensa')
-    expect(pausa).not.toContain(`/portal/aula/${reserva.data}`)
+    expect(pausa).toContain(fmtLocal(quando, 'America/Cuiaba'))
+    expect(pausa).toContain('Na volta, a escola confirma com você como fica esta aula.')
+    expect(pausa).not.toContain(`/portal/aula/${aula}`)
     expect((await admin.rpc('resume_contract', { p_contract: contractId })).error).toBeNull()
-    expect(await ficha(studentId)).toMatchObject({ disponiveis: 0, agendados: 1, suspensas: 0 })
-    expect(await portal(aluna)).toContain(`/portal/aula/${reserva.data}`)
+    expect(await ficha(studentId)).toMatchObject({ disponiveis: 0, agendados: 1, suspensas: [] })
+    expect(await portal(aluna)).toContain(`/portal/aula/${aula}`)
+  })
+
+  it('a aula que a pausa alcançou continua nas duas telas até a retomada decidir', async () => {
+    const c = await preparar({ creditos: 2 })
+    const { aula } = await agendar(c, 2)
+    await pausar(c.contractId)
+    // Cinco dias de pausa: a aula estava marcada para depois de ela começar, e a data passou.
+    await sql`update contract_pauses set paused_on = public.business_today() - 5 where contract_id = ${c.contractId}`
+    await sql`
+      update class_instances
+         set starts_at_utc = starts_at_utc - interval '4 days', ends_at_utc = ends_at_utc - interval '4 days'
+       where id = ${aula}`
+    expect(await ficha(c.studentId)).toMatchObject({
+      disponiveis: 0, agendados: 0, parados: 1, suspensas: [{ id: aula, passou: true }],
+    })
+    expect(await portal(c.aluna)).toContain('a data já passou')
+    const aba = await abaCreditos(c.studentId)
+    expect(aba).toMatch(/Em pausa<\/dt><dd[^>]*>1</)
+    expect(aba).toContain('1 aula agendada, suspensa pela pausa')
+    expect(aba).toContain('a data já passou')
+
+    expect((await admin.rpc('resume_contract', { p_contract: c.contractId })).error).toBeNull()
+    expect(await ficha(c.studentId)).toMatchObject({ disponiveis: 1, agendados: 0, parados: 0, suspensas: [] })
+    expect(await portal(c.aluna)).not.toContain('a data já passou')
+  })
+
+  it('aula sem registro de antes da pausa não conta como suspensa por ela', async () => {
+    const c = await preparar()
+    const { aula } = await agendar(c, 2)
+    await pausar(c.contractId)
+    await sql`
+      update class_instances
+         set starts_at_utc = starts_at_utc - interval '4 days', ends_at_utc = ends_at_utc - interval '4 days'
+       where id = ${aula}`
+    expect(await ficha(c.studentId)).toMatchObject({ agendados: 0, suspensas: [] })
+    expect((await c.aluna.rpc('student_reserved_lessons')).data).toEqual([])
+  })
+
+  it('duas remarcações pagas com crédito terminam numa aula só, na ficha e no portal', async () => {
+    const c = await preparar({ creditos: 2, allowance: 0 })
+    const original = await createInstanceAt(sql, c, instanteEm(daysFromToday(8), '10:00'))
+    const primeira = await agendar(c, 9, original)
+    const segunda = await agendar(c, 11, primeira.aula)
+    expect((await sql`
+      select count(*)::int as n from makeup_ledger where contract_id = ${c.contractId} and delta < 0`)[0].n).toBe(2)
+
+    expect(await ficha(c.studentId)).toMatchObject({ disponiveis: 0, agendados: 1, suspensas: [] })
+    expect((await c.aluna.rpc('student_reserved_lessons')).data).toMatchObject([{ instance_id: segunda.aula }])
+    const html = await portal(c.aluna)
+    expect(html).toContain(`/portal/aula/${segunda.aula}`)
+    expect(html).not.toContain(`/portal/aula/${primeira.aula}`)
+
+    await pausar(c.contractId)
+    expect(await ficha(c.studentId)).toMatchObject({ agendados: 0, suspensas: [{ id: segunda.aula }] })
+    expect((await c.aluna.rpc('student_reserved_lessons')).data).toHaveLength(1)
+  })
+
+  it('a renovação com virada futura mantém nas duas telas a aula marcada antes da virada', async () => {
+    const c = await preparar({ creditos: 2 })
+    const { aula } = await agendar(c, 4)
+    const renovado = await admin.rpc('admin_renew_contract', {
+      p_old: c.contractId, p_switch_on: daysFromToday(30), p_plan_name: 'Plano renovado',
+      p_hourly_rate_cents: 15000, p_allowance: 4, p_min_notice: 24, p_expiry_days: 90, p_school_fault_days: 180,
+    })
+    expect(renovado.error).toBeNull()
+    expect((await sql`select status from contracts where id = ${c.contractId}`)[0].status).toBe('ended')
+
+    // O crédito que sobrou foi para o contrato novo; a aula fica no antigo até acontecer.
+    expect(await ficha(c.studentId)).toMatchObject({ disponiveis: 1, agendados: 1, suspensas: [] })
+    const html = await portal(c.aluna)
+    expect(html).toContain('1 reposição disponível')
+    expect(html).toContain(`/portal/aula/${aula}`)
+  })
+
+  it('encerrar o contrato tira a aula das duas telas', async () => {
+    const c = await preparar()
+    await agendar(c, 4)
+    const encerrado = await admin.rpc('admin_end_contract', {
+      p_contract: c.contractId, p_confirm_name: await nomeDeConfirmacao(sql, c.contractId),
+    })
+    expect(encerrado.error).toBeNull()
+    expect(await ficha(c.studentId)).toMatchObject({ disponiveis: 0, agendados: 0, suspensas: [] })
+    expect((await c.aluna.rpc('student_reserved_lessons')).data).toEqual([])
+  })
+
+  it('as aulas marcadas com crédito são da administração e da própria aluna', async () => {
+    const c = await preparar()
+    await agendar(c, 4)
+    const args = { p_contract_ids: [c.contractId] }
+    expect((await admin.rpc('admin_reserved_lessons', args)).data).toHaveLength(1)
+    const professora = await clientAs(await createAuthUser(sql, 'teacher', 'Professora'), 'teacher')
+    for (const perfil of [c.aluna, professora]) {
+      expect((await perfil.rpc('admin_reserved_lessons', args)).error?.code).toBe('42501')
+      expect((await perfil.rpc('_reserved_lessons', args)).error?.code).toBe('42501')
+    }
+    expect((await professora.rpc('student_reserved_lessons')).data).toEqual([])
   })
 
   it('separa pausa de vencimento na ficha e no portal e bloqueia as duas ações', async () => {
     const { aluna, contractId, studentId } = await preparar()
     await sql`select public.earn_makeup(${contractId}, 'manual_adjust', public.business_today() - 2,
       p_duration_min => 45, p_note => ${privada})`
-    expect((await admin.rpc('pause_contract', { p_contract: contractId })).error).toBeNull()
+    await pausar(contractId)
     const saldo = await ficha(studentId)
-    expect(saldo?.disponiveis).toBe(0)
+    // o vencido antes da pausa não está parado: acabou
+    expect(saldo).toMatchObject({ disponiveis: 0, parados: 1 })
     expect(saldo?.vivos).toMatchObject([
       { situacao: 'congelado', extensivel: false },
       { situacao: 'vencido', extensivel: false },

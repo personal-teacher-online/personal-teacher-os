@@ -77,30 +77,38 @@ export async function lerContratosEncerrados(
   return { data: (r.data as ContratoEncerrado[] | null) ?? null, error: r.error }
 }
 
+/** Uma aula marcada com crédito, como o banco a devolve. */
+export interface AulaComCredito {
+  contract_id: string
+  instance_id: string
+  starts_at_utc: string
+  duration_min: number
+  /** contrato pausado: a aula está suspensa até a retomada */
+  paused: boolean
+  /** a data passou dentro da pausa, e a aula ainda espera a retomada */
+  past: boolean
+}
+
+/** O teto de linhas de qualquer resposta do PostgREST (`supabase/config.toml`, `max_rows`). */
+const LIMITE_DE_LINHAS = 1000
+
 /**
- * E5 — quantos créditos estão RESERVADOS: gasto de crédito (`delta < 0`) preso a
- * uma aula que ainda vai acontecer.
+ * E5 — as AULAS marcadas com crédito nestes contratos.
  *
- * A conta já esteve em DOIS lugares errados. Primeiro por cima da coleção de
- * aulas da ficha, que tem TETO (as 60 mais recentes): quem tinha mais reposições
- * marcadas que isso via um número menor que a verdade. Depois no PostgREST, com
- * `makeup_ledger → class_instances!inner` filtrando `state = 'scheduled'` — e
- * essa versão perdia toda reposição REMARCADA (P3 da revisão nº 8): o débito
- * fica preso à aula ORIGINAL, que vira `rescheduled`, enquanto a aula que vai
- * acontecer é outra linha, ligada por `reschedule_of`. O cartão zerava
- * "Agendados" justo para quem mexeu na agenda.
- *
- * Agora a pergunta inteira mora no banco (`admin_reserved_credits`), que segue a
- * cadeia de `reschedule_of` até a ponta — inclusive a remarcação da remarcação.
- * Aqui não sobrou regra nenhuma: é uma chamada e a soma que o Postgres devolveu.
+ * A conta inteira mora no banco (`_reserved_lessons`), e é a mesma que o portal da aluna lê: segue as
+ * remarcações até a aula que vale e devolve cada uma uma vez. Contar as baixas daria dois para quem
+ * remarcou duas vezes pagando com crédito e tem uma aula só; contar pela lista de aulas da ficha
+ * pararia no teto dela (60).
  */
-export async function contarCreditosReservados(
+export async function lerAulasComCredito(
   supabase: SupabaseClient,
   contractIds: string[],
-): Promise<{ data: number | null; error: { message: string } | null }> {
-  if (contractIds.length === 0) return { data: 0, error: null }
+): Promise<{ data: AulaComCredito[] | null; error: { message: string } | null }> {
+  if (contractIds.length === 0) return { data: [], error: null }
 
-  const r = await supabase.rpc('admin_reserved_credits', { p_contract_ids: contractIds })
+  const r = await supabase.rpc('admin_reserved_lessons', { p_contract_ids: contractIds })
   if (r.error) return { data: null, error: r.error }
-  return { data: Number(r.data ?? 0), error: null }
+  const aulas = (r.data ?? []) as AulaComCredito[]
+  if (aulas.length >= LIMITE_DE_LINHAS) return { data: null, error: { message: 'lista de aulas incompleta' } }
+  return { data: aulas, error: null }
 }

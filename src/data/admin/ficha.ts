@@ -37,7 +37,7 @@ import { one } from '@/lib/embed'
 import { SITUACAO_ROTULO, situacaoDoAluno, type Acesso, type Situacao } from './alunos-grupos'
 import {
   COLUNAS_DO_CONTRATO,
-  contarCreditosReservados,
+  lerAulasComCredito,
   lerContratosEncerrados,
 } from './ficha-consultas'
 import {
@@ -142,12 +142,23 @@ export interface LancamentoDeCredito {
   situacao: { rotulo: string; tom: Tom } | null
 }
 
+/** Aula marcada com crédito num contrato pausado. */
+export interface AulaSuspensa {
+  id: string
+  /** "qua. 10/01 às 15:00", no fuso do negócio */
+  quando: string
+  /** a data passou dentro da pausa */
+  passou: boolean
+}
+
 export interface CreditosNaFicha {
-  /** o que dá para agendar hoje (`makeup_balance`, somado dos contratos) */
+  /** o que dá para agendar hoje (`makeup_balance`, somado dos contratos ativos) */
   disponiveis: number
-  /** créditos já gastos numa reposição FUTURA e ainda agendada */
+  /** AULAS que vão acontecer, já pagas com crédito (e não quantos créditos elas gastaram) */
   agendados: number
-  suspensas: number
+  /** créditos de contrato pausado: existem, mas só dá para agendar depois da retomada */
+  parados: number
+  suspensas: AulaSuspensa[]
   proximaValidade: string | null
   tomDaValidade: Tom
   /**
@@ -861,18 +872,15 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     })),
   ]
 
-  const idsAgendaveis = particulares.filter((c) => c.status === 'active').map((c) => c.contract_id)
-  const idsPausados = particulares.filter((c) => c.status === 'paused').map((c) => c.contract_id)
-  const [filas, agendadosRes, suspensasRes] = await Promise.all([
+  const [filas, marcadasRes] = await Promise.all([
     Promise.all(
       contratosComCredito.map(async (c) => ({
         c,
         r: await supabase.rpc('_makeup_remaining_credits', { p_contract: c.id }),
       })),
     ),
-    // A pausa suspende as aulas futuras. A RPC segue as remarcações até a aula vigente.
-    contarCreditosReservados(supabase, idsAgendaveis),
-    contarCreditosReservados(supabase, idsPausados),
+    // Os encerrados entram: a renovação com virada futura mantém a aula marcada antes da virada.
+    lerAulasComCredito(supabase, contratosComCredito.map((c) => c.id)),
   ])
 
   const vivos: CreditoVivo[] = []
@@ -940,8 +948,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
   const disponiveis = particulares.reduce(
     (s, c) => s + (c.status === 'active' ? c.balance ?? 0 : 0), 0,
   )
-  const agendados = exigir('os créditos já reservados', agendadosRes) ?? 0
-  const suspensas = exigir('as reservas suspensas', suspensasRes) ?? 0
+  const parados = vivos.filter((v) => v.pausado && v.situacao !== 'vencido').length
   const proximoVivo = vivos.find((v) => v.extensivel || v.situacao === 'congelado')
   const tomDaValidade: Tom = !proximoVivo || proximoVivo.pausado
     ? 'muted'
@@ -961,6 +968,12 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
         ? undefined
         : `${DateTime.fromISO(utc).setZone(aluno.iana_tz).setLocale('pt-BR').toFormat('HH:mm')} para o aluno (${tzLabel(aluno.iana_tz)})`,
   })
+
+  const marcadas = exigir('as aulas marcadas com crédito', marcadasRes) ?? []
+  const agendados = marcadas.filter((a) => !a.paused).length
+  const suspensas: AulaSuspensa[] = marcadas
+    .filter((a) => a.paused)
+    .map((a) => ({ id: a.instance_id, quando: instanteDaAula(a.starts_at_utc).texto, passou: a.past }))
 
   const textoDoLancamento = (r: LinhaDoLedger): string => {
     const aula = r.class_instance_id ? aulaPorId.get(r.class_instance_id) : undefined
@@ -1291,6 +1304,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     creditos: {
       disponiveis,
       agendados,
+      parados,
       suspensas,
       proximaValidade: proximoVivo?.validade ?? null,
       tomDaValidade,

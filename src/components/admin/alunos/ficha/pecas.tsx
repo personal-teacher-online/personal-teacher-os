@@ -18,6 +18,7 @@ import Link from 'next/link'
 import { Pencil, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import type { AulaSuspensa } from '@/data/admin/ficha'
 import { cn } from '@/lib/cn'
 
 /* ========================================================================== */
@@ -116,6 +117,35 @@ export function Linha({ children, className }: { children: ReactNode; className?
     <li className={cn('flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5', className)}>
       {children}
     </li>
+  )
+}
+
+/**
+ * As aulas marcadas com crédito que a pausa suspendeu: quando são, e o que a retomada faz com elas.
+ * A data vem sempre, porque é ela que decide: a que cair dentro da pausa é cancelada na volta.
+ */
+export function AulasSuspensas({ aulas }: { aulas: AulaSuspensa[] }) {
+  if (aulas.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p className="font-medium text-ink-900">
+        {aulas.length === 1
+          ? '1 aula agendada, suspensa pela pausa:'
+          : `${aulas.length} aulas agendadas, suspensas pela pausa:`}
+      </p>
+      <ul className="flex flex-col gap-0.5 font-medium text-ink-900 tabular-nums">
+        {aulas.map((a) => (
+          <li key={a.id}>
+            {a.quando}
+            {a.passou && ' · a data já passou'}
+          </li>
+        ))}
+      </ul>
+      <p className="text-ink-600">
+        Confirme com o aluno na volta. A aula com data dentro da pausa sai da agenda, e o crédito dela não
+        volta sozinho.
+      </p>
+    </div>
   )
 }
 

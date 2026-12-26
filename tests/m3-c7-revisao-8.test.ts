@@ -48,7 +48,7 @@ import {
   type AulaMaterializada,
 } from '@/lib/agenda/ocupacao-fuso'
 import { lerAulasDaAgenda } from '@/data/admin/ocupacao-consulta'
-import { contarCreditosReservados } from '@/data/admin/ficha-consultas'
+import { lerAulasComCredito } from '@/data/admin/ficha-consultas'
 import { provisionStudent } from '@/lib/auth/provision'
 
 const RAIZ = path.resolve(__dirname, '..')
@@ -332,9 +332,11 @@ describe('P3 · crédito reservado numa reposição REMARCADA continua reservado
        where contract_id = ${c.contractId} and delta = -1`
     expect(lanc.class_instance_id).toBe(inst.id as string)
 
-    const r = await contarCreditosReservados(admin, [c.contractId])
+    const r = await lerAulasComCredito(admin, [c.contractId])
     expect(r.error).toBeNull()
-    expect(r.data, 'a reposição existe e vai acontecer — o crédito segue reservado').toBe(1)
+    expect(r.data, 'a reposição existe e vai acontecer — a aula segue marcada').toMatchObject([
+      { instance_id: nova1 },
+    ])
 
     // Remarcar A REMARCADA encadeia mais um degrau, e a conta tem de chegar na
     // ponta. A franquia sobe antes desta segunda remarcação de propósito: assim
@@ -349,25 +351,27 @@ describe('P3 · crédito reservado numa reposição REMARCADA continua reservado
       p_instance: nova1,
     })
     expect(r2.error).toBeNull()
-    expect((await contarCreditosReservados(admin, [c.contractId])).data).toBe(1)
+    expect((await lerAulasComCredito(admin, [c.contractId])).data).toMatchObject([{ instance_id: r2.data }])
 
     // e some quando a ponta deixa de ser aula que vai acontecer
     await sql`update class_instances set state = 'cancelled' where id = ${r2.data as string}`
-    expect((await contarCreditosReservados(admin, [c.contractId])).data).toBe(0)
+    expect((await lerAulasComCredito(admin, [c.contractId])).data).toEqual([])
   })
 
   it('a conta é do banco, e a leitura da ficha não recebe mais relógio por fora', () => {
     const consultas = codigo('src/data/admin/ficha-consultas.ts')
-    expect(consultas).toContain("supabase.rpc('admin_reserved_credits'")
+    expect(consultas).toContain("supabase.rpc('admin_reserved_lessons'")
     expect(consultas).not.toContain("eq('class_instances.state', 'scheduled')")
     const ficha = codigo('src/data/admin/ficha.ts')
-    expect(ficha).toContain('contarCreditosReservados(supabase, idsAgendaveis)')
+    expect(ficha).toContain('lerAulasComCredito(supabase,')
   })
 
-  it('a RPC é da administração', async () => {
+  it('a RPC é da administração, a da ficha de hoje e a que ficou para a versão anterior', async () => {
     const prof = await clientAs(teacherUser, 'teacher')
-    const { error } = await prof.rpc('admin_reserved_credits', { p_contract_ids: [] })
-    expect(error?.message).toMatch(/administração/)
+    for (const nome of ['admin_reserved_lessons', 'admin_reserved_credits']) {
+      const { error } = await prof.rpc(nome, { p_contract_ids: [] })
+      expect(error?.message, nome).toMatch(/administração/)
+    }
   })
 })
 

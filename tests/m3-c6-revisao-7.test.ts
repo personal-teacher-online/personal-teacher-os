@@ -11,7 +11,7 @@
 //    antecipação por DATA CIVIL num horizonte de 8 semanas, com as aulas
 //    avulsas na conta;
 //  · E4 — contrato de GRUPO encerrado volta ao histórico da ficha;
-//  · E5 — os créditos reservados são contados no banco, sem passar pelo teto de
+//  · E5 — as aulas marcadas com crédito são lidas do banco, sem passar pelo teto de
 //    60 aulas da ficha;
 //  · E6 — o select corrigido apaga o erro (estrutural: o DOM real fica para o
 //    harness do M5);
@@ -35,7 +35,7 @@ import {
 } from './helpers/db'
 import { fimDaAntecipacao, janelasDaAula } from '@/lib/agenda/ocupacao-fuso'
 import { janelasDoDia } from '@/lib/agenda/ocupacao'
-import { contarCreditosReservados, lerContratosEncerrados } from '@/data/admin/ficha-consultas'
+import { lerAulasComCredito, lerContratosEncerrados } from '@/data/admin/ficha-consultas'
 import { lerAulasDaAgenda } from '@/data/admin/ocupacao-consulta'
 
 const RAIZ = path.resolve(__dirname, '..')
@@ -533,7 +533,7 @@ describe('E4 · o contrato de GRUPO encerrado volta à ficha dos membros', () =>
 /* E5 — agendados sem depender do teto                                         */
 /* ========================================================================== */
 
-describe('E5 · os créditos reservados são contados no banco', () => {
+describe('E5 · as aulas marcadas com crédito são lidas do banco', () => {
   it('conta as 65 reposições futuras — a coleção da ficha para em 60', async () => {
     const c = await createPrivateContract(sql)
     const total = 65
@@ -555,9 +555,9 @@ describe('E5 · os créditos reservados são contados no banco', () => {
         from class_instances ci
        where ci.contract_id = ${c.contractId}`
 
-    const r = await contarCreditosReservados(admin, [c.contractId])
+    const r = await lerAulasComCredito(admin, [c.contractId])
     expect(r.error).toBeNull()
-    expect(r.data, 'a contagem parou no teto da coleção').toBe(total)
+    expect(r.data, 'a leitura parou no teto da coleção').toHaveLength(total)
   })
 
   it('aula passada, cancelada ou de outro contrato não conta como reservada', async () => {
@@ -587,14 +587,14 @@ describe('E5 · os créditos reservados são contados no banco', () => {
     await gasto(c, 24 * 41, 'cancelled') // não vai acontecer
     await gasto(outro, 24 * 42) // é de outro contrato
 
-    const r = await contarCreditosReservados(admin, [c.contractId])
-    expect(r.data).toBe(1)
-    expect((await contarCreditosReservados(admin, [])).data).toBe(0)
+    const r = await lerAulasComCredito(admin, [c.contractId])
+    expect(r.data).toHaveLength(1)
+    expect((await lerAulasComCredito(admin, [])).data).toEqual([])
   })
 
   it('a ficha usa a consulta do banco, não a lista de aulas cortada', () => {
     const dados = codigo('src/data/admin/ficha.ts')
-    expect(dados).toContain('contarCreditosReservados(supabase, idsAgendaveis)')
+    expect(dados).toContain('lerAulasComCredito(supabase,')
     expect(dados).not.toContain('futurasAgendadas')
   })
 })

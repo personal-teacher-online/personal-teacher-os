@@ -73,7 +73,8 @@ export default async function FichaDoAlunoPage({
       : a === 'contrato'
         ? ficha.contratos.length
         : a === 'creditos'
-          ? ficha.creditos.disponiveis
+          ? // Os de contrato pausado existem, só não dá para agendar agora.
+            ficha.creditos.disponiveis + ficha.creditos.parados
           : undefined,
   }))
 

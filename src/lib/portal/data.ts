@@ -1018,14 +1018,17 @@ export async function reposicoesDoPortal(client: SupabaseClient) {
     total,
     disponiveis,
     agendadas: agendadas.dado.filter((a) => !a.paused),
-    suspensas: agendadas.dado.filter((a) => a.paused).length,
+    suspensas: agendadas.dado.filter((a) => a.paused),
     pausadas: [...congelados, ...vivos.filter((c) => c.contratoStatus !== 'active')],
     vencidos,
   }
 }
 
 interface ReposicaoAgendada {
+  /** contrato pausado: a aula está suspensa até a retomada */
   paused: boolean
+  /** a data passou dentro da pausa */
+  past: boolean
   instance_id: string
   starts_at_utc: string
   duration_min: number

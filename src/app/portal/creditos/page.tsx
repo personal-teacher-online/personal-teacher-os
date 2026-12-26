@@ -152,20 +152,34 @@ export default async function CreditosPage() {
         </section>
       )}
 
-      {(pausadas.length > 0 || suspensas > 0) && (
+      {(pausadas.length > 0 || suspensas.length > 0) && (
         <section className="card-ac flex flex-col gap-3 p-4 sm:p-5">
           <h2 className="title-section text-ink-900">Em pausa</h2>
-          {suspensas > 0 && (
-            <p className="text-base font-semibold text-ink-900">
-              {suspensas === 1 ? '1 reserva suspensa' : `${suspensas} reservas suspensas`}
-            </p>
-          )}
           {pausadas.length > 0 && (
             <p className="text-sm text-ink-900">Você pode agendar quando o contrato for retomado.</p>
           )}
           {pausadas.map((c) => (
             <Credito key={`${c.contractId}-${c.ord}`} credito={c} tz={tz} />
           ))}
+          {suspensas.length > 0 && (
+            <div className="flex flex-col gap-1 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
+              <h3 className="text-sm font-medium text-ink-900">
+                {suspensas.length === 1
+                  ? 'Aula agendada com crédito antes da pausa'
+                  : 'Aulas agendadas com crédito antes da pausa'}
+              </h3>
+              {suspensas.map((a) => (
+                <p key={a.instance_id} className="text-base font-semibold text-ink-900 tabular-nums">
+                  {fmtLocal(a.starts_at_utc, tz)} · {a.duration_min} min
+                  {a.past && ' · a data já passou'}
+                </p>
+              ))}
+              <p className="text-sm text-ink-900">
+                Na volta, a escola confirma com você{' '}
+                {suspensas.length === 1 ? 'como fica esta aula' : 'como ficam estas aulas'}.
+              </p>
+            </div>
+          )}
         </section>
       )}
 

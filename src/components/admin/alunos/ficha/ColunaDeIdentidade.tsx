@@ -8,7 +8,7 @@ import { ACESSO_ROTULO } from '@/data/admin/alunos-grupos'
 import { enderecoDoNovoContrato } from '@/data/admin/contrato-novo'
 import { enderecoDaFicha } from '@/data/admin/ficha-gramatica'
 import type { ContratoNaFicha, FichaDoAluno } from '@/data/admin/ficha'
-import { Lapis } from './pecas'
+import { AulasSuspensas, Lapis } from './pecas'
 
 const ACESSO_TOM: Record<string, PillTone> = {
   ativo: 'ok',
@@ -216,6 +216,7 @@ export function ColunaDeIdentidade({ ficha }: { ficha: FichaDoAluno }) {
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <Numero valor={ficha.creditos.disponiveis} rotulo="Para agendar" destaque />
           <Numero valor={ficha.creditos.agendados} rotulo="Agendadas" />
+          {ficha.creditos.parados > 0 && <Numero valor={ficha.creditos.parados} rotulo="Em pausa" />}
         </div>
         {ficha.creditos.proximaValidade && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-600">
@@ -226,6 +227,7 @@ export function ColunaDeIdentidade({ ficha }: { ficha: FichaDoAluno }) {
             </Pill>
           </p>
         )}
+        <AulasSuspensas aulas={ficha.creditos.suspensas} />
       </Cartao>
     </div>
   )

@@ -748,7 +748,8 @@ function fichaFake(): FichaDoAluno {
     creditos: {
       disponiveis: 2,
       agendados: 1,
-      suspensas: 0,
+      parados: 0,
+      suspensas: [],
       proximaValidade: '31/08/2026',
       tomDaValidade: 'ok',
       // A6/lote 3: contrato ATIVO — a validade corre, e a palavra continua
@@ -814,6 +815,34 @@ describe('as peças da ficha desenham', () => {
     expect(html).toContain('contagem parada')
     expect(html).not.toContain('vale até 12/08/2026')
     expect(html).not.toContain('venceu 12/08/2026')
+  })
+
+  it('contrato pausado: a coluna mostra o que está parado e a data da aula suspensa', () => {
+    const base = fichaFake()
+    const pausada: FichaDoAluno = {
+      ...base,
+      creditos: {
+        ...base.creditos,
+        disponiveis: 0,
+        agendados: 0,
+        parados: 2,
+        suspensas: [
+          { id: 'aula-1', quando: 'qua. 13/08 às 15:00', passou: false },
+          { id: 'aula-2', quando: 'sex. 01/08 às 15:00', passou: true },
+        ],
+      },
+    }
+    const html = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: pausada }))
+    expect(html).toMatch(/>2<\/span><span[^>]*>Em pausa</)
+    expect(html).toContain('2 aulas agendadas, suspensas pela pausa')
+    expect(html).toContain('qua. 13/08 às 15:00')
+    expect(html).toContain('sex. 01/08 às 15:00 · a data já passou')
+    // o que a retomada faz é dito, e nenhuma aula é dada como garantida
+    expect(html).toContain('o crédito dela não volta sozinho')
+    // sem pausa, nada disso ocupa a tela
+    const ativa = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: base }))
+    expect(ativa).not.toContain('Em pausa')
+    expect(ativa).not.toContain('suspensa')
   })
 
   it('sem contrato, a coluna diz o que fazer em vez de mostrar um cartão vazio', () => {
