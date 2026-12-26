@@ -174,7 +174,7 @@ describe('Reposições e privacidade da ficha', () => {
     const { studentId } = await preparar()
     const nomeNaTela: Record<string, string> = {
       aluno: 'cadastro', contratos: 'contratos individuais', aulas: 'aulas', creditos: 'créditos de reposição',
-      pagamentos: 'pagamentos', relatorios: 'relatórios', politicas_aceitas: 'aceites',
+      pagamentos: 'pagamentos', relatorios: 'lista de relatórios', politicas_aceitas: 'aceites',
       eventos_de_uso: 'uso do portal', erros_de_cliente: 'uso do portal',
     }
     const secoes = Object.keys(await exportar(studentId)).filter((s) => !['exported_at', 'observacoes'].includes(s))
@@ -414,7 +414,7 @@ describe('Reposições e privacidade da ficha', () => {
         from generate_series(1, 49) dia, generate_series(1, 3) vez
        limit 99`
     const saldo = await ficha(studentId)
-    expect(saldo?.extratoTruncado).toBe(true)
+    expect(saldo.extratoTruncado).toBe(true)
     expect(saldo.extrato.find((l) => l.id === Number(credito.id))?.situacao?.rotulo).toBe('usado')
   })
 
