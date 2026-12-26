@@ -1,22 +1,4 @@
-// COLUNA ESQUERDA DA FICHA (Onda 1 · M3-2) — a clonagem do TutorBird: "esquerda:
-// cards de identidade + Lesson Settings (com Make-Up Credits Booked|Available|
-// Total) com lápis por card".
-//
-// São TRÊS cartões, nesta ordem, porque é esta a ordem das perguntas:
-//   1. quem é           — avatar, nome, situação, onde vive e que horas são lá
-//   2. o que ele faz    — o contrato ativo (produto, professora, horários, valor)
-//   3. quanto ele tem   — os créditos de reposição, no arranjo Make-Up deles
-//
-// O cartão de créditos é o único lugar da ficha onde o número aparece em
-// destaque: é DADO (bold, tabular), nunca display fino.
-//
-// AÇÃO É BOTÃO (M3-c3 · A4) — "Ver extrato →" e "Ver pagador (…) →" eram links
-// de texto com seta escrita. É um padrão que o dono já tinha reprovado duas
-// vezes; a captura da ficha mostrou que ele sobrevivia aqui. Os dois viraram
-// `.btn-ac-soft` (a ação secundária do kit, 36px) e a seta morreu — quem leva
-// a outro lugar é botão, e a direção quem dá é o rótulo. As setas que ficam no
-// site são as de NAVEGAÇÃO semântica (a trilha "← Alunos") e as de tendência
-// (↗ ↘ → do "vs mês anterior"), que não são ação nem link.
+// Resumo das outras abas. Em Créditos, saldo e extrato aparecem juntos.
 import Link from 'next/link'
 
 import { Avatar } from '@/components/kit/avatar'
@@ -163,7 +145,7 @@ export function ColunaDeIdentidade({ ficha }: { ficha: FichaDoAluno }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Lapis href={enderecoDaFicha(ficha.id, { painel: 'editar' })} rotulo="Editar cadastro" />
           {ficha.pagadores.length > 0 && (
-            <Link href={enderecoDaFicha(ficha.id, { aba: 'contrato' })} className="btn-ac-soft">
+            <Link href={enderecoDaFicha(ficha.id, { aba: 'contrato' })} className="btn-ac-soft max-w-full whitespace-normal [overflow-wrap:anywhere]">
               Ver pagador ({ficha.pagadores[0].nome})
             </Link>
           )}
@@ -232,27 +214,17 @@ export function ColunaDeIdentidade({ ficha }: { ficha: FichaDoAluno }) {
           </Link>
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
-          <Numero valor={ficha.creditos.disponiveis} rotulo="Disponíveis" destaque />
-          <Numero valor={ficha.creditos.agendados} rotulo="Agendados" />
-          <Numero valor={ficha.creditos.total} rotulo="Total" />
+          <Numero valor={ficha.creditos.disponiveis} rotulo="Para agendar" destaque />
+          <Numero valor={ficha.creditos.agendados} rotulo="Agendadas" />
         </div>
-        {ficha.creditos.proximaValidade ? (
+        {ficha.creditos.proximaValidade && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-600">
             <Pill tone={ficha.creditos.tomDaValidade}>
-              {/* A6/lote 3: contrato pausado congela a validade — nem "venceu"
-                  nem "vale até" (ver `validadeCongelada`). */}
-              {ficha.creditos.validadeCongelada
-                ? 'valia até'
-                : ficha.creditos.tomDaValidade === 'danger'
-                  ? 'venceu'
-                  : 'vale até'}{' '}
+              {ficha.creditos.validadeCongelada ? 'valia até' : 'vale até'}{' '}
               {ficha.creditos.proximaValidade}
               {ficha.creditos.validadeCongelada && ' — contagem parada'}
             </Pill>
-            o mais antigo da fila
           </p>
-        ) : (
-          <p className="text-sm text-ink-600">Nenhum crédito acumulado.</p>
         )}
       </Cartao>
     </div>

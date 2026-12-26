@@ -737,7 +737,7 @@ export function PaineisDaFicha({
     return (
       <PainelDeUrl
         titulo={titulo}
-        descricao={`${ficha.nome} · crédito que vale até ${credito.validade}`}
+        descricao={`${ficha.nome} · ${credito.duracaoMin ? `${credito.duracaoMin} min` : credito.plano}`}
         voltarPara={enderecoDaFicha(ficha.id, { aba: 'creditos' })}
         bruto
       >
@@ -747,11 +747,11 @@ export function PaineisDaFicha({
           <SheetBody>
             <SheetSection
               title="Nova validade"
-              hint="O banco lança o par −1/+1 (Lei 2: ledger append-only): o crédito continua com a mesma duração e a mesma origem, só a data muda. Estender só empurra para FRENTE — data anterior à atual o banco recusa."
+              hint="A nova data vale para uma reposição. A duração e a origem continuam as mesmas."
             >
               <GradeDeCampos>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-semibold text-ink-900">Vale hoje até</span>
+                  <span className="text-sm font-semibold text-ink-900">Validade atual</span>
                   <p className="py-2 text-sm text-ink-900">{credito.validade}</p>
                 </div>
                 <Campo
@@ -768,7 +768,7 @@ export function PaineisDaFicha({
                 </Campo>
                 <Campo
                   rotulo="Motivo"
-                  apoio="obrigatório — fica na auditoria"
+                  apoio="Obrigatório. Visível só para a administração."
                   exigencia="Informe o motivo da extensão"
                 >
                   <input name="note" required placeholder="ex.: viagem do aluno" className={CAMPO} />

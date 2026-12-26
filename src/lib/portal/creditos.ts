@@ -34,8 +34,6 @@ export interface ContextoDaOrigem {
   em: string
   /** o dia da aula que originou o crédito, quando existe ("05/06") */
   aula?: string | null
-  /** o que a escola escreveu quando mexeu à mão */
-  nota?: string | null
   /**
    * QUEM desmarcou a aula que gerou o crédito (`student_credit_statement`
    * .origem_autor). `null`/ausente = o banco não sabe — e aí a frase não
@@ -65,7 +63,7 @@ export interface ContextoDaOrigem {
  * não aconteceu.
  */
 export function fraseDeOrigem(motivo: string, ctx: ContextoDaOrigem): string {
-  const { em, aula, nota, autor } = ctx
+  const { em, aula, autor } = ctx
   switch (motivo) {
     case 'earn_cancellation':
       if (autor === 'teacher')
@@ -82,9 +80,7 @@ export function fraseDeOrigem(motivo: string, ctx: ContextoDaOrigem): string {
     case 'initial_backlog':
       return `Crédito que você já tinha com a gente, trazido para o portal em ${em}.`
     case 'manual_adjust':
-      return nota
-        ? `A escola te deu esse crédito em ${em} — ${nota}.`
-        : `A escola te deu esse crédito em ${em}.`
+      return `Crédito da escola em ${em}.`
     case 'refund':
       return aula
         ? `Sua reposição de ${aula} não aconteceu, e o crédito voltou para você em ${em}.`

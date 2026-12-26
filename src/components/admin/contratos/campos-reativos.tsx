@@ -237,7 +237,7 @@ export function LancamentoDeCredito({
           className={CAMPO}
         />
       </Campo>
-      <Campo rotulo="Motivo" apoio="fica na auditoria" exigencia="Informe o motivo do ajuste">
+      <Campo rotulo="Motivo" apoio="Obrigatório. Visível só para a administração." exigencia="Informe o motivo do ajuste">
         <input
           name="note"
           required

@@ -183,11 +183,7 @@ describe('o que getStudentFile lê (contra o banco local)', () => {
       admin.from('contracts').select('id, status').eq('student_id', comContrato.id).eq('status', 'ended'),
       admin.from('contract_pauses').select('contract_id, paused_on, resumed_on').in('contract_id', ids),
       admin
-        .from('makeup_ledger')
-        .select(
-          'id, contract_id, delta, reason, class_instance_id, expires_on, duration_min, consumes_ledger_id, note, created_at',
-        )
-        .in('contract_id', ids),
+        .rpc('admin_makeup_statement', { p_contract_ids: ids }),
       admin
         .from('briefings')
         .select('status, kolb_style, kolb_scores, answers, submitted_at')
@@ -752,7 +748,7 @@ function fichaFake(): FichaDoAluno {
     creditos: {
       disponiveis: 2,
       agendados: 1,
-      total: 3,
+      suspensas: 0,
       proximaValidade: '31/08/2026',
       tomDaValidade: 'ok',
       // A6/lote 3: contrato ATIVO — a validade corre, e a palavra continua
@@ -775,7 +771,7 @@ function fichaFake(): FichaDoAluno {
 }
 
 describe('as peças da ficha desenham', () => {
-  it('a coluna de identidade traz retrato, contrato e o trio de créditos', () => {
+  it('a coluna de identidade traz retrato, contrato e separa saldo de reservas', () => {
     const html = renderToStaticMarkup(h(ColunaDeIdentidade, { ficha: fichaFake() }))
     expect(html).toContain('Sabrina Marques')
     // avatar de iniciais, na medida da ficha (64px)
@@ -787,10 +783,10 @@ describe('as peças da ficha desenham', () => {
     // contrato ativo com horário fixo pelo slotLine
     expect(html).toContain('terça · 20:30–21:30')
     expect(html).toContain('R$ 120,00')
-    // trio Make-Up
-    expect(html).toContain('Disponíveis')
-    expect(html).toContain('Agendados')
-    expect(html).toContain('Total')
+    // somar as reservas ao saldo sugere que ainda podem ser gastas
+    expect(html).toContain('Para agendar')
+    expect(html).toContain('Agendadas')
+    expect(html).not.toContain('Total')
     expect(html).toContain('vale até 31/08/2026')
     // atalho para o pagador (a aba onde ele mora)
     expect(html).toContain('Ver pagador (Marcos Marques)')

@@ -867,7 +867,6 @@ export interface CreditoDoAluno {
   vencido: boolean
   congelado: boolean
   duracaoMin: number | null
-  nota: string | null
   /** começo da aula ligada ao crédito (a que foi desmarcada), quando houver */
   aulaStartsAtUtc: string | null
   /**
@@ -899,7 +898,6 @@ interface LinhaDoExtrato {
   duration_min: number | null
   reason: string | null
   created_at: string | null
-  note: string | null
   class_starts_at_utc: string | null
   origem_autor: string | null
 }
@@ -907,8 +905,7 @@ interface LinhaDoExtrato {
 /**
  * Os créditos do aluno em três baldes — e NENHUM deles decidido aqui.
  *
- * `student_credit_statement` (definida em 20260728000500, REDEFINIDA em
- * 20260730000300) devolve cada crédito do replay do FIFO já classificado pelo
+ * `student_credit_statement` devolve cada crédito do replay do FIFO já classificado pelo
  * banco: vencido pela régua do `business_today()` — a mesma de `makeup_balance`,
  * do e-mail 5 e do painel da admin — e congelado quando o contrato está pausado
  * (F3-D10.2: a retomada devolve os dias parados). Este arquivo só separa em
@@ -935,7 +932,7 @@ export async function extratoDeCreditos(
   const { data, error } = await client.rpc('student_credit_statement', {
     p_memoria_dias: memoriaDias,
   })
-  if (error) return { dado: vazio, erro: true }
+  if (error || !data) return { dado: vazio, erro: true }
   // TRUNCAMENTO NÃO É SUCESSO (revisão adversarial 2 · D2): o PostgREST corta
   // toda resposta em `max_rows` (supabase/config.toml:16, hoje 1000) e devolve o
   // corte com 200 — indistinguível de "é isso tudo que existe". Uma resposta NO
@@ -964,7 +961,6 @@ export async function extratoDeCreditos(
       vencido: r.vencido === true,
       congelado: r.congelado === true,
       duracaoMin: r.duration_min ?? null,
-      nota: r.note ?? null,
       aulaStartsAtUtc: r.class_starts_at_utc ?? null,
       // O banco já filtra para o par conhecido; aqui o `null` é o default
       // honesto para qualquer outra coisa que apareça.
@@ -986,6 +982,61 @@ export async function extratoDeCreditos(
   vencidos.sort((a, b) => (b.validade ?? '').localeCompare(a.validade ?? '') || a.ord - b.ord)
 
   return { dado: { vivos, congelados, vencidos }, erro: false }
+}
+
+// O saldo vem do agregado do banco. Se uma reserva ocorrer entre as
+// consultas, não oferecer uma ação sobre um extrato que já mudou.
+export async function reposicoesDoPortal(client: SupabaseClient) {
+  const [saldo, extrato, agendadas] = await Promise.all([
+    creditSummary(client),
+    extratoDeCreditos(client),
+    reposicoesAgendadas(client),
+  ])
+  if (saldo.erro || extrato.erro || agendadas.erro) return null
+
+  const { vivos, congelados, vencidos } = extrato.dado
+  const ativos = vivos.filter((c) => c.contratoStatus === 'active')
+  const contratos = saldo.dado.filter((c) => c.balance > 0)
+  const total = contratos.reduce((n, c) => n + c.balance, 0)
+  if (total !== ativos.length) return null
+
+  const filas = await Promise.all(contratos.map(async (contrato) => {
+    const creditos = ativos.filter((c) => c.contractId === contrato.contractId)
+    if (creditos.length !== contrato.balance) return null
+    // Mesmo critério de dadosDoResgate para créditos antigos sem duração.
+    if (creditos.some((c) => c.duracaoMin === null)) {
+      const slot = await client.rpc('contract_active_slot_duration', { p_contract: contrato.contractId })
+      if (slot.error) return null
+      for (const c of creditos) c.duracaoMin ??= slot.data ?? null
+    }
+    return { contrato, creditos }
+  }))
+  const disponiveis = filas.filter((fila) => fila !== null)
+  if (disponiveis.length !== contratos.length) return null
+
+  return {
+    total,
+    disponiveis,
+    agendadas: agendadas.dado.filter((a) => !a.paused),
+    suspensas: agendadas.dado.filter((a) => a.paused).length,
+    pausadas: [...congelados, ...vivos.filter((c) => c.contratoStatus !== 'active')],
+    vencidos,
+  }
+}
+
+interface ReposicaoAgendada {
+  paused: boolean
+  instance_id: string
+  starts_at_utc: string
+  duration_min: number
+}
+
+async function reposicoesAgendadas(client: SupabaseClient) {
+  const { data, error } = await client.rpc('student_reserved_lessons')
+  if (error || !data || data.length >= LIMITE_DE_LINHAS_DO_POSTGREST) {
+    return { dado: [], erro: true }
+  }
+  return { dado: data as ReposicaoAgendada[], erro: false }
 }
 
 export interface PortalStudent {

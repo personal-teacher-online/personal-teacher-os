@@ -51,6 +51,73 @@ async function publishWindow(teacherId: string, daysAhead: number, time = '15:00
   return data as string
 }
 
+describe('ordem de consumo dos créditos de reposição', () => {
+  it.each([
+    { caso: 'não deixa gastar de novo o único crédito', outro: false },
+    { caso: 'preserva a identidade, o prazo e os minutos do outro crédito', outro: true },
+  ])('baixa iniciada antes da concessão — $caso', async ({ outro }) => {
+    const { contractId, studentId } = await createPrivateContract(sql)
+    const alunaId = await createAuthUser(sql, 'student', 'Aluna reposição')
+    await sql`update students set profile_id = ${alunaId} where id = ${studentId}`
+    const aluna = await clientAs(alunaId, 'student')
+    const validade = daysFromToday(60)
+    const anterior = outro ? await addCredit(contractId, validade, 60) : null
+
+    // A inicia primeiro. B concede e confirma em outra conexão. Só então A gasta.
+    // now() marca o início da transação, então a baixa fica datada ANTES da origem.
+    const gasto = await sql.begin(async (tx) => {
+      const { error } = await admin.rpc('admin_makeup_adjust', {
+        p_contract: contractId, p_delta: 1, p_expires_on: daysFromToday(30),
+        p_duration_min: 45, p_note: 'concessão durante a outra transação',
+      })
+      expect(error).toBeNull()
+      const [row] = await tx`select public.spend_makeup(${contractId}) as id`
+      return row.id
+    })
+    const [par] = await sql`
+      select baixa.created_at < origem.created_at as invertido, origem.duration_min
+      from makeup_ledger baixa join makeup_ledger origem on origem.id = baixa.consumes_ledger_id
+      where baixa.id = ${gasto} and origem.contract_id = ${contractId}`
+    expect(par).toEqual({ invertido: true, duration_min: 45 })
+
+    const saldo = outro ? 1 : 0
+    const prazo = outro ? validade : null
+    expect(await balance(contractId)).toBe(saldo)
+    const restantes = outro ? [{ ledger_id: anterior, expires_on: prazo, duration_min: 60 }] : []
+    const fila = await admin.rpc('_makeup_remaining_credits', { p_contract: contractId })
+    expect(fila.error).toBeNull()
+    expect(fila.data).toMatchObject(restantes)
+    const ficha = await admin.rpc('admin_student_directory', { p_student: studentId }).single()
+    expect(ficha.error).toBeNull()
+    expect(ficha.data).toMatchObject({
+      contracts: [{ contract_id: contractId, balance: saldo, next_expiry: prazo }],
+    })
+    const portal = await aluna.rpc('student_credit_totals').single()
+    expect(portal.error).toBeNull()
+    expect(portal.data).toMatchObject({ contract_id: contractId, saldo, proxima_validade: prazo })
+    const extrato = await aluna.rpc('student_credit_statement')
+    expect(extrato.error).toBeNull()
+    expect(extrato.data).toMatchObject(restantes)
+    if (!outro) {
+      await expect(sql`select public.spend_makeup(${contractId})`).rejects.toThrow(/insuficiente/)
+    }
+  })
+
+  it('gasto sem vínculo respeita a data histórica, mesmo quando os ids estão fora de ordem', async () => {
+    const { contractId } = await createPrivateContract(sql)
+    // O crédito de 45 min vence antes, mas ainda não existia na data do gasto pré-F1.
+    await sql`
+      insert into makeup_ledger (contract_id, delta, reason, expires_on, duration_min, created_at)
+      values
+        (${contractId}, 1, 'initial_backlog', ${daysFromToday(30)}, 45, now() - interval '1 day'),
+        (${contractId}, 1, 'initial_backlog', ${daysFromToday(60)}, 60, now() - interval '3 days'),
+        (${contractId}, -1, 'spend_reschedule', null, null, now() - interval '2 days')`
+    const restantes = await sql`
+      select duration_min from public._makeup_remaining_credits(${contractId})`
+    expect(restantes).toEqual([{ duration_min: 45 }])
+  })
+})
+
 describe('M1-5 — duração no ledger e no resgate', () => {
   it('spend grava a IDENTIDADE do crédito consumido (FIFO por validade)', async () => {
     const c = await createPrivateContract(sql)

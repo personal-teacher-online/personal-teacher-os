@@ -121,6 +121,7 @@ export interface CreditoVivo {
    * parada". Duas telas contando histórias opostas sobre o mesmo crédito.
    */
   situacao: 'ok' | 'vencendo' | 'vencido' | 'congelado'
+  pausado: boolean
   /** S1 da revisão nº 6: só crédito VIVO e com prazo se estende. Vencido fica
    *  na lista como registro, sem ação — reativar é outra operação, que não
    *  existe (o banco recusa; isto aqui só evita oferecer o gesto). */
@@ -146,7 +147,7 @@ export interface CreditosNaFicha {
   disponiveis: number
   /** créditos já gastos numa reposição FUTURA e ainda agendada */
   agendados: number
-  total: number
+  suspensas: number
   proximaValidade: string | null
   tomDaValidade: Tom
   /**
@@ -457,6 +458,7 @@ interface LinhaDoLedger {
   expires_on: string | null
   duration_min: number | null
   consumes_ledger_id: number | null
+  extended: boolean
   note: string | null
   created_at: string
 }
@@ -567,12 +569,9 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
       : vazio,
     ids.length
       ? supabase
-          .from('makeup_ledger')
-          .select(
-            'id, contract_id, delta, reason, class_instance_id, expires_on, duration_min, consumes_ledger_id, note, created_at',
-          )
-          .in('contract_id', ids)
+          .rpc('admin_makeup_statement', { p_contract_ids: ids })
           .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
           // +1 para SABER que cortou (o teto de exibição é LIMITE_DO_EXTRATO)
           .limit(LIMITE_DO_EXTRATO + 1)
       : vazio,
@@ -862,20 +861,18 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     })),
   ]
 
-  const [filas, agendadosRes] = await Promise.all([
+  const idsAgendaveis = particulares.filter((c) => c.status === 'active').map((c) => c.contract_id)
+  const idsPausados = particulares.filter((c) => c.status === 'paused').map((c) => c.contract_id)
+  const [filas, agendadosRes, suspensasRes] = await Promise.all([
     Promise.all(
       contratosComCredito.map(async (c) => ({
         c,
         r: await supabase.rpc('_makeup_remaining_credits', { p_contract: c.id }),
       })),
     ),
-    // AGENDADOS: crédito já GASTO numa reposição que ainda vai acontecer. Não é
-    // regra de negócio nova (o saldo continua vindo do banco) — é a leitura que
-    // o cartão Make-Up do TutorBird faz: Total = disponíveis + reservados.
-    // E5 da revisão nº 7 + P3 da nº 8: a conta é feita DENTRO do banco, por
-    // TODOS os ids de contrato e SEGUINDO a cadeia de remarcação (o débito fica
-    // na aula original, que vira `rescheduled`).
-    contarCreditosReservados(supabase, ids),
+    // A pausa suspende as aulas futuras. A RPC segue as remarcações até a aula vigente.
+    contarCreditosReservados(supabase, idsAgendaveis),
+    contarCreditosReservados(supabase, idsPausados),
   ])
 
   const vivos: CreditoVivo[] = []
@@ -889,6 +886,10 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
       expires_on: string
       duration_min: number | null
     }[]
+    if (linhas.length >= 1000) throw new Error('Ficha do aluno: fila de reposições incompleta')
+    const duracaoDoHorario = c.podeEstender && linhas.some((l) => l.duration_min === null)
+      ? exigir('a duração da reposição', await supabase.rpc('contract_active_slot_duration', { p_contract: c.id }))
+      : null
     for (const l of linhas) {
       naFila.add(Number(l.ledger_id))
       if (!c.ativo) continue
@@ -919,8 +920,9 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
         plano: c.plano,
         validade: infinito ? 'sem prazo' : fmtCivilDate(l.expires_on),
         validadeIso: infinito ? '' : l.expires_on,
-        duracaoMin: l.duration_min,
+        duracaoMin: l.duration_min ?? duracaoDoHorario,
         situacao,
+        pausado: c.pausado,
         // `podeEstender` já é falso em contrato pausado (a RPC recusa), então o
         // congelado nunca oferece o lápis — a extensão dele é a RETOMADA.
         extensivel: c.podeEstender && !infinito && situacao !== 'vencido',
@@ -929,28 +931,26 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
       })
     }
   }
-  vivos.sort((a, b) => a.validadeIso.localeCompare(b.validadeIso))
+  vivos.sort((a, b) =>
+    Number(a.situacao === 'vencido') - Number(b.situacao === 'vencido') ||
+    Number(a.pausado) - Number(b.pausado) ||
+    (a.validadeIso || 'infinity').localeCompare(b.validadeIso || 'infinity'),
+  )
 
-  const disponiveis = particulares.reduce((s, c) => s + (c.balance ?? 0), 0)
-
+  const disponiveis = particulares.reduce(
+    (s, c) => s + (c.status === 'active' ? c.balance ?? 0 : 0), 0,
+  )
   const agendados = exigir('os créditos já reservados', agendadosRes) ?? 0
-
-  const proximoVivo = vivos.find((v) => v.validadeIso)
-  const tomDaValidade: Tom = !proximoVivo
+  const suspensas = exigir('as reservas suspensas', suspensasRes) ?? 0
+  const proximoVivo = vivos.find((v) => v.extensivel || v.situacao === 'congelado')
+  const tomDaValidade: Tom = !proximoVivo || proximoVivo.pausado
     ? 'muted'
-    : // A6/lote 3: crédito congelado não é alarme nenhum — a contagem está
-      // parada, e o tom neutro é o que combina com o que o portal mostra ao
-      // aluno. `vencido` continua vermelho para quem de fato venceu.
-      proximoVivo.situacao === 'congelado'
-      ? 'muted'
-      : proximoVivo.situacao === 'vencido'
-        ? 'danger'
-        : proximoVivo.situacao === 'vencendo'
-          ? 'warn'
-          : 'ok'
+    : proximoVivo.situacao === 'vencendo' ? 'warn' : 'ok'
 
-  const consumidos = new Set(
-    ledger.filter((r) => r.delta < 0 && r.consumes_ledger_id != null).map((r) => Number(r.consumes_ledger_id)),
+  const baixas = new Map(
+    ledger
+      .filter((r) => r.delta < 0 && r.consumes_ledger_id != null)
+      .map((r) => [Number(r.consumes_ledger_id), r.reason]),
   )
 
   const instanteDaAula = (utc: string): Instante => ({
@@ -966,6 +966,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     const aula = r.class_instance_id ? aulaPorId.get(r.class_instance_id) : undefined
     const daAula = aula ? ` — aula de ${instanteDaAula(aula.starts_at_utc).texto}` : ''
     if (r.delta > 0) {
+      if (r.extended) return r.note ? `Validade estendida — ${r.note}` : 'Validade estendida'
       if (r.reason === 'refund') return `Crédito devolvido${daAula}`
       // A5/L5 (Sol · rodada 2, grave): dizia "por cancelamento da escola" para
       // TODO `earn_cancellation`, e o motivo tem três nascentes diferentes —
@@ -982,11 +983,31 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
       // consulta nova, anotada como dívida.
       if (r.reason === 'earn_cancellation') return `Crédito por aula perdida${daAula}`
       if (r.reason === 'initial_backlog') return 'Crédito inicial (saldo trazido)'
-      return r.note ? `Crédito lançado pela escola — ${r.note}` : 'Crédito lançado pela escola'
+      return r.note ? `Crédito da escola — ${r.note}` : 'Crédito da escola'
     }
     if (r.reason === 'spend_reschedule') return `Crédito usado numa reposição${daAula}`
     if (r.reason === 'expire') return 'Crédito vencido sem uso'
     return r.note ? `Ajuste da escola — ${r.note}` : 'Ajuste da escola'
+  }
+
+  const porOrigem = new Map(vivos.map((v) => [v.ledgerId, v]))
+  function situacaoDoLancamento(r: LinhaDoLedger): LancamentoDeCredito['situacao'] {
+    if (r.delta < 0) return null
+    if (naFila.has(r.id) && idsEncerrados.has(r.contract_id)) {
+      return { rotulo: 'contrato encerrado', tom: 'muted' }
+    }
+    const c = porOrigem.get(r.id)
+    if (c) {
+      if (c.situacao === 'congelado') return { rotulo: 'contagem parada', tom: 'muted' }
+      if (c.situacao === 'vencido') return { rotulo: `venceu em ${c.validade}`, tom: 'danger' }
+      if (c.pausado) return { rotulo: 'em pausa', tom: 'muted' }
+      return { rotulo: c.validadeIso ? `vale até ${c.validade}` : 'sem prazo', tom: 'ok' }
+    }
+    const baixa = baixas.get(r.id)
+    if (baixa) return { rotulo: baixa === 'manual_adjust' ? 'ajustado' : 'usado', tom: 'muted' }
+    return r.expires_on && r.expires_on < hoje
+      ? { rotulo: 'venceu sem uso', tom: 'danger' }
+      : { rotulo: 'substituído', tom: 'muted' }
   }
 
   const extrato: LancamentoDeCredito[] = ledger.map((r) => ({
@@ -995,20 +1016,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     positivo: r.delta > 0,
     texto: textoDoLancamento(r),
     quando: DateTime.fromISO(r.created_at).setZone(BUSINESS_TZ).setLocale('pt-BR').toFormat('dd/LL/yyyy'),
-    situacao:
-      r.delta < 0
-        ? null
-        : naFila.has(r.id)
-          ? idsEncerrados.has(r.contract_id)
-            ? // S3: o crédito nunca foi gasto, mas o contrato dele morreu —
-              // dizer "vale até" seria prometer um saldo que não existe.
-              { rotulo: 'contrato encerrado', tom: 'muted' as Tom }
-            : { rotulo: `vale até ${r.expires_on ? fmtCivilDate(r.expires_on) : 'sem prazo'}`, tom: 'ok' as Tom }
-          : consumidos.has(r.id)
-            ? { rotulo: 'usado', tom: 'muted' }
-            : r.expires_on && r.expires_on < hoje
-              ? { rotulo: 'venceu sem uso', tom: 'danger' }
-              : { rotulo: 'substituído', tom: 'muted' },
+    situacao: situacaoDoLancamento(r),
   }))
 
   /* ------------------------------------------------------------------- aulas */
@@ -1283,7 +1291,7 @@ export async function getStudentFile(id: string): Promise<FichaDoAluno | null> {
     creditos: {
       disponiveis,
       agendados,
-      total: disponiveis + agendados,
+      suspensas,
       proximaValidade: proximoVivo?.validade ?? null,
       tomDaValidade,
       validadeCongelada: proximoVivo?.situacao === 'congelado',

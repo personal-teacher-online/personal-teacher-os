@@ -594,7 +594,7 @@ describe('E5 · os créditos reservados são contados no banco', () => {
 
   it('a ficha usa a consulta do banco, não a lista de aulas cortada', () => {
     const dados = codigo('src/data/admin/ficha.ts')
-    expect(dados).toContain('contarCreditosReservados(supabase, ids')
+    expect(dados).toContain('contarCreditosReservados(supabase, idsAgendaveis)')
     expect(dados).not.toContain('futurasAgendadas')
   })
 })

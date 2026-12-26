@@ -83,14 +83,11 @@ describe('fraseDeOrigem — todo motivo do schema vira português', () => {
     )
   })
 
-  it('saldo trazido, ajuste da escola (com e sem recado) e devolução', () => {
+  it('saldo trazido, ajuste sem expor a nota interna e devolução', () => {
     expect(fraseDeOrigem('initial_backlog', CTX)).toContain('já tinha com a gente')
-    expect(fraseDeOrigem('manual_adjust', { em: '12/06/2026' })).toBe(
-      'A escola te deu esse crédito em 12/06/2026.',
-    )
-    expect(fraseDeOrigem('manual_adjust', { em: '12/06/2026', nota: 'cirurgia da Maria' })).toBe(
-      'A escola te deu esse crédito em 12/06/2026 — cirurgia da Maria.',
-    )
+    const legado = { em: '12/06/2026', nota: 'informação interna' }
+    expect(fraseDeOrigem('manual_adjust', legado)).toBe('Crédito da escola em 12/06/2026.')
+    expect(fraseDeOrigem('manual_adjust', legado)).toBe(fraseDeOrigem('manual_adjust', CTX))
     expect(fraseDeOrigem('refund', CTX)).toContain('voltou para você')
   })
 
@@ -289,26 +286,15 @@ describe('vocabulário das telas do aluno (P3)', () => {
     }
   }
 
-  it('a tela de créditos ENSINA a regra (ADR-018 em língua de aluno)', () => {
-    const fonte = fonteDe(TELA_CREDITOS)
-    // como se ganha · como se perde · o que acontece no vencimento · o aviso
-    //
-    // A5/L5 (Sol · rodada 1 do A5, grave): este caso PINAVA a frase falsa. Ele
-    // cobrava "Você ganha um crédito quando a escola precisa desmarcar", e essa
-    // frase universaliza uma regra que o banco não tem — crédito também nasce de
-    // FALTA DA PROFESSORA e de AJUSTE MANUAL, e a aula perdida que já era uma
-    // reposição antiga (`consumes_ledger_id is null`) NÃO é recreditada
-    // automaticamente. Teste que pina mentira é dívida, não contrato: agora ele
-    // cobra as ORIGENS no plural e a EXCEÇÃO declarada.
-    // Rodada 2: as origens de HOJE são TRÊS (a terceira é o ajuste manual), e a
-    // tela passou a separar isso do que pode APARECER no extrato (saldo trazido,
-    // devolução, histórico anterior à ADR-018).
-    expect(fonte).toContain('quando a professora falta, ou')
-    expect(fonte).toContain('quando a gente lança um ajuste para você')
-    expect(fonte).toMatch(/No seu extrato também podem aparecer/)
-    expect(fonte).toMatch(/casos raros[\s\S]{0,160}não volta sozinho/)
-    expect(fonte).toContain('Cancelar de vez não vira crédito')
-    expect(fonte).toContain('depois disso ele não vira mais aula')
+  it('a ajuda preserva as origens, a exceção das reposições antigas e os limites', () => {
+    const fonte = semComentarios(fonteDe(TELA_CREDITOS)).replace(/\s+/g, ' ')
+    expect(fonte).toMatch(/<details>.*Como funciona a reposição.*<\/details>/)
+    expect(fonte).toMatch(/escola desmarcar.*professora faltar.*ajuste/)
+    expect(fonte).toMatch(/Créditos antigos e devoluções/)
+    expect(fonte).toMatch(/reposição antiga.*crédito não voltou.*escola/)
+    expect(fonte).toMatch(/cancelar, não ganha crédito/)
+    expect(fonte).toMatch(/Depois do vencimento.*não pode mais ser usado/)
+    expect(fonte).not.toMatch(/boa notícia|c\.nota/)
   })
 
   // C10 da revisão adversarial: o texto anterior era "a gente te avisa 30 e 15
@@ -319,21 +305,21 @@ describe('vocabulário das telas do aluno (P3)', () => {
   // recebe nada. Prometer o dia exato é prometer precisão que não existe.
   it('a promessa de aviso não é mais precisa que o job que a cumpre', () => {
     const fonte = semComentarios(fonteDe(TELA_CREDITOS))
-    expect(fonte).toContain('chegando perto de vencer')
+    expect(fonte).toMatch(/Perto dessa data[\s\S]*e-mail/)
     expect(fonte).not.toMatch(/30 e 15 dias/)
     // "no WhatsApp" sem condição prometeria canal a quem não deu o número.
-    expect(fonte).toMatch(/se a gente tiver o seu número/)
+    expect(fonte).toMatch(/se tiver seu número, pelo WhatsApp/)
   })
 
   // C8: o rótulo tem de prometer o que a rota faz. `/portal/resgatar` MARCA UMA
   // AULA EXTRA — "usar meu crédito" soava como aproveitar o crédito na aula da
   // semana, que é outra rota (remarcar).
-  it('o botão de crédito diz que agenda uma aula EXTRA — nos dois lugares', () => {
-    for (const tela of [TELA_CREDITOS, TELA_INICIO]) {
+  it('o botão de crédito diz que agenda uma aula EXTRA em todos os atalhos', () => {
+    for (const tela of [TELA_CREDITOS, TELA_INICIO, 'src/app/portal/aulas/page.tsx']) {
       const fonte = semComentarios(fonteDe(tela))
       expect(fonte, tela).toContain('Agendar reposição')
-      expect(fonte, tela).toContain('Isso cria uma aula extra')
-      expect(fonte, tela).toMatch(/use Remarcar na própria aula/)
+      expect(fonte, tela).toContain('A reposição é uma aula extra')
+      expect(fonte, tela).toMatch(/trocar o horário[\s\S]{0,100}remarca/i)
       expect(fonte, tela).not.toMatch(/Usar (este crédito|meu crédito)/)
     }
   })

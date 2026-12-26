@@ -424,7 +424,7 @@ export function PaineisDoContrato({
           <SheetBody>
             <SheetSection
               title="O lançamento"
-              hint="Vira uma linha no ledger (Lei 2: append-only, nunca UPDATE). Positivo dá crédito, negativo tira. O motivo é obrigatório — o banco recusa sem ele."
+              hint="Use um valor positivo para dar créditos e negativo para retirar."
             >
               {/* c12 · nº 19: a validação HTML passa a dizer a MESMA coisa que
                   `admin_makeup_adjust` — delta ≠ 0, |delta| ≤ 30 e validade

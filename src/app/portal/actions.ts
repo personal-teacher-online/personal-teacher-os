@@ -28,6 +28,7 @@ import {
 function revalidarAsAulas(instanceId?: string | null) {
   revalidatePath('/portal')
   revalidatePath('/portal/aulas')
+  revalidatePath('/portal/creditos')
   if (instanceId) revalidatePath(`/portal/aula/${instanceId}`)
 }
 

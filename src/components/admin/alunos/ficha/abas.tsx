@@ -460,131 +460,92 @@ export function AbaContrato({ ficha }: { ficha: FichaDoAluno }) {
 
 export function AbaCreditos({ ficha }: { ficha: FichaDoAluno }) {
   const { creditos } = ficha
+  // Um ajuste de +2 pode ter a mesma origem duas vezes. A extensão sempre
+  // consome uma unidade dessa origem, por isso há uma ação por grupo.
+  const grupos = new Map<number, { credito: (typeof creditos.vivos)[number]; quantidade: number }>()
+  for (const c of creditos.vivos) {
+    const grupo = grupos.get(c.ledgerId)
+    if (grupo) grupo.quantidade++
+    else grupos.set(c.ledgerId, { credito: c, quantidade: 1 })
+  }
+  const variosContratos = new Set(creditos.vivos.map((c) => c.contratoId)).size > 1
 
   return (
-    <>
-      <Secao
-        titulo="Saldo"
-        apoio="Disponíveis são os que dá para agendar hoje; agendados já estão reservados numa reposição futura."
-      >
-        <Pares
-          itens={[
-            { rotulo: 'Disponíveis', valor: String(creditos.disponiveis) },
-            { rotulo: 'Agendados', valor: String(creditos.agendados) },
-            { rotulo: 'Total', valor: String(creditos.total) },
-            {
-              rotulo: 'Validade mais próxima',
-              valor: creditos.proximaValidade ? (
-                <Pill tone={creditos.tomDaValidade}>
-                  {/* A6/lote 3: com o contrato pausado a contagem PAROU — nem
-                      "vale até" (o dia não mata mais o crédito) nem "venceu em"
-                      (ele não venceu). A palavra é a mesma do portal. */}
-                  {creditos.validadeCongelada
-                    ? 'valia até'
-                    : creditos.tomDaValidade === 'danger'
-                      ? 'venceu em'
-                      : 'vale até'}{' '}
-                  {creditos.proximaValidade}
-                  {creditos.validadeCongelada && ' — contagem parada'}
-                </Pill>
-              ) : null,
-            },
-          ]}
-        />
-      </Secao>
-
-      <Secao
-        titulo="Créditos"
-        apoio="Cada crédito é um lançamento com validade e duração próprias (Lei 2) — por isso a extensão age em um de cada vez, com motivo obrigatório e auditoria. Crédito já vencido aparece como registro, sem ação: estender é empurrar para frente o que ainda vale; devolver o que a política já matou é ajuste manual. Com o contrato PAUSADO a contagem fica parada e não há extensão manual: quem devolve os dias parados é a retomada."
-      >
-        {creditos.vivos.length === 0 ? (
-          <p className="text-sm text-ink-600">
-            {/* A5/L5 (Sol · rodada 2, grave): "nascem quando a escola cancela uma
-                aula" é lista incompleta — crédito de reposição nasce de
-                cancelamento pela escola, de FALTA DA PROFESSORA
-                (`_mark_no_show` com `p_who='teacher'`) e de AJUSTE MANUAL
-                (`admin_makeup_adjust` com `p_delta > 0`), e o extrato ainda pode
-                mostrar saldo trazido e devolução. Mesma classe do "só aparece"
-                que o portal acabou de perder. */}
-            Nenhum crédito de reposição no saldo. Eles nascem quando a escola desmarca uma aula,
-            quando a professora falta, ou quando a escola lança um ajuste.
+    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]">
+      <section className="card-ac flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+        <h3 className="title-section text-ink-900">Saldo de reposição</h3>
+        <dl className="grid grid-cols-2 gap-3">
+          {[
+            ['Para agendar', creditos.disponiveis],
+            ['Agendadas', creditos.agendados],
+          ].map(([rotulo, quantidade]) => (
+            <div key={rotulo} className="flex flex-col-reverse rounded-lg bg-ac-wash p-3">
+              <dt className="text-sm font-medium text-ink-900">{rotulo}</dt>
+              <dd className="text-3xl font-semibold text-ink-900 tabular-nums">{quantidade}</dd>
+            </div>
+          ))}
+        </dl>
+        {creditos.suspensas > 0 && (
+          <p className="text-sm font-medium text-ink-900">
+            {creditos.suspensas === 1 ? '1 reserva suspensa' : `${creditos.suspensas} reservas suspensas`}
           </p>
-        ) : (
-          <Linhas>
-            {creditos.vivos.map((c) => (
-              <Linha key={c.ledgerId}>
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-ink-900">1 crédito</span>
-                  {/* A6/lote 3 (prova independente L3): o crédito de contrato
-                      PAUSADO estava sendo classificado por `expires_on` cru — e
-                      aparecia "venceu em 12/08", em vermelho, enquanto o portal
-                      do aluno mostrava o MESMO crédito como "contagem parada".
-                      Congelado tem situação própria, com tom neutro e a palavra
-                      do portal. */}
-                  <Pill
-                    tone={
-                      c.situacao === 'congelado'
-                        ? 'muted'
-                        : c.situacao === 'vencido'
-                          ? 'danger'
-                          : c.situacao === 'vencendo'
-                            ? 'warn'
-                            : 'ok'
-                    }
-                  >
-                    {c.situacao === 'congelado'
-                      ? `valia até ${c.validade} — contagem parada`
-                      : `${c.situacao === 'vencido' ? 'venceu em' : 'vale até'} ${c.validade}`}
-                  </Pill>
-                  {c.duracaoMin && <span className="text-sm text-ink-600">aula de {c.duracaoMin} min</span>}
-                </span>
-                {/* S1: o lápis só existe em crédito VIVO com prazo. Vencido
-                    (e o sem prazo) fica listado sem gesto — a RPC recusa, e
-                    oferecer o botão seria convidar para o erro. */}
-                {c.extensivel && (
-                  <Lapis
-                    href={enderecoDaFicha(ficha.id, { painel: 'estender', alvo: c.ledgerId })}
-                    rotulo="Estender validade"
-                  />
-                )}
-              </Linha>
-            ))}
-          </Linhas>
         )}
-      </Secao>
+        {Array.from(grupos.values()).map(({ credito: c, quantidade }) => (
+          <div key={c.ledgerId} className="flex flex-col items-start gap-2 border-line [&+div]:border-t [&+div]:pt-4">
+            {variosContratos && <p className="text-sm font-medium text-ink-600">{c.plano}</p>}
+            <p className="text-base font-semibold text-ink-900 tabular-nums">
+              {quantidade > 1 && (c.duracaoMin ? `${quantidade} × ` : `${quantidade} reposições · `)}
+              {c.duracaoMin && `${c.duracaoMin} min · `}
+              {c.situacao === 'congelado' ? (
+                `valia até ${c.validade} · contagem parada`
+              ) : c.situacao === 'vencido' ? (
+                <span className="text-danger-700">venceu em {c.validade}</span>
+              ) : (
+                <span className={c.situacao === 'vencendo' ? 'text-warn-700' : undefined}>
+                  {c.pausado && 'Em pausa · '}
+                  {c.validadeIso ? `até ${c.validade}` : 'sem prazo'}
+                </span>
+              )}
+            </p>
+            {c.extensivel && (
+              <Link
+                href={enderecoDaFicha(ficha.id, { painel: 'estender', alvo: c.ledgerId })}
+                className="btn-ac-soft min-h-11 max-w-full whitespace-normal"
+              >
+                Estender validade{quantidade > 1 && ' de uma reposição'}
+              </Link>
+            )}
+          </div>
+        ))}
+      </section>
 
-      <Secao
-        titulo="Extrato"
-        apoio="O ledger inteiro, do mais novo para o mais antigo — append-only: nada aqui é editado ou apagado."
-      >
+      <section className="card-ac min-w-0 p-4 sm:p-5">
+        <h3 className="title-section mb-3 text-ink-900">Extrato</h3>
         {creditos.extrato.length === 0 ? (
           <p className="text-sm text-ink-600">Nenhum movimento de crédito ainda.</p>
         ) : (
-          <Linhas>
+          <ol>
             {creditos.extrato.map((l) => (
-              <Linha key={l.id}>
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <span
-                    className={`text-sm font-bold tabular-nums ${l.positivo ? 'text-ok-700' : 'text-ink-600'}`}
-                  >
-                    {l.sinal}
-                  </span>
-                  <span className="text-sm text-ink-900">{l.texto}</span>
-                  <span className="text-sm text-ink-600">{l.quando}</span>
+              <li key={l.id} className="flex items-start gap-3 border-t border-line py-3 last:pb-0">
+                <span className={`min-w-7 text-base font-semibold tabular-nums ${l.positivo ? 'text-ok-700' : 'text-ink-900'}`}>
+                  {l.sinal}
                 </span>
-                {l.situacao && <Pill tone={l.situacao.tom}>{l.situacao.rotulo}</Pill>}
-              </Linha>
+                <div className="flex min-w-0 flex-col gap-1 text-sm">
+                  <p className="font-medium text-ink-900 [overflow-wrap:anywhere]">{l.texto}</p>
+                  {l.situacao && <p className="font-medium text-ink-900">{l.situacao.rotulo}</p>}
+                  <p className="text-ink-600 tabular-nums">{l.quando}</p>
+                </div>
+              </li>
             ))}
-          </Linhas>
+          </ol>
         )}
         {creditos.extratoTruncado && (
-          // S4: a tela não pode afirmar um extrato completo que não é.
-          <p className="text-sm text-ink-600">
-            Mostrando os 100 lançamentos mais recentes — há histórico mais antigo além destes.
+          <p className="mt-3 text-sm text-ink-600">
+            Mostrando os 100 lançamentos mais recentes. Há histórico anterior.
           </p>
         )}
-      </Secao>
-    </>
+      </section>
+    </div>
   )
 }
 

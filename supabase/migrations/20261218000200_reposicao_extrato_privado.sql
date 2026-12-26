@@ -1,0 +1,171 @@
+-- A justificativa pertence ao extrato administrativo. A RLS continua
+-- delimitando as linhas. O acesso direto não inclui texto livre da equipe.
+revoke select on table public.makeup_ledger from public, anon, authenticated;
+revoke select (note) on table public.makeup_ledger from public, anon, authenticated;
+grant select (
+  id, contract_id, student_id, delta, reason, class_instance_id, expires_on,
+  created_at, created_by, duration_min, consumes_ledger_id, refund_of
+) on table public.makeup_ledger to authenticated;
+
+create or replace function public.admin_makeup_statement(p_contract_ids uuid[])
+returns table (
+  id bigint, contract_id uuid, delta integer, reason text, class_instance_id uuid,
+  expires_on date, duration_min integer, consumes_ledger_id bigint, note text,
+  created_at timestamptz, extended boolean
+)
+language plpgsql stable security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if public.app_role() is distinct from 'admin' then
+    raise exception 'Acesso restrito à administração' using errcode = '42501';
+  end if;
+  return query
+  select ml.id, ml.contract_id, ml.delta, ml.reason::text, ml.class_instance_id,
+         ml.expires_on, ml.duration_min, ml.consumes_ledger_id, ml.note, ml.created_at,
+         exists (
+           select 1 from public.audit_log a
+            where a.entity = 'makeup_ledger' and a.entity_id = ml.id::text
+              and a.action = 'admin_extend_credit'
+         )
+    from public.makeup_ledger ml
+   where ml.contract_id = any (p_contract_ids);
+end;
+$$;
+
+revoke execute on function public.admin_makeup_statement(uuid[]) from public, anon, authenticated, service_role;
+grant execute on function public.admin_makeup_statement(uuid[]) to authenticated;
+
+-- Mantém a assinatura para as versões anteriores do portal. A coluna note
+-- é sempre nula. O saldo, a ordem de consumo e o congelamento não mudam.
+create or replace function public.student_credit_statement(
+  p_memoria_dias int default 60
+)
+returns table (
+  contract_id uuid,
+  contract_status text,
+  ord int,
+  ledger_id bigint,
+  expires_on date,
+  dias_restantes int,
+  vencido boolean,
+  congelado boolean,
+  duration_min int,
+  reason text,
+  created_at timestamptz,
+  note text,
+  class_starts_at_utc timestamptz,
+  origem_autor text
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_hoje date := public.business_today();
+  v_memoria int := least(greatest(coalesce(p_memoria_dias, 0), 0), 365);
+begin
+  perform public._extrato_de_creditos_permitido();
+
+  return query
+  with meus as (
+    select c.id as cid,
+           c.status as cstatus,
+           p.paused_on as pausa_em
+      from contracts c
+      left join lateral (
+        select cp.paused_on
+          from contract_pauses cp
+         where cp.contract_id = c.id and cp.resumed_on is null
+         order by cp.paused_on
+         limit 1
+      ) p on true
+     where c.id in (select public.my_contract_ids())
+       and c.contract_type = 'private_1on1'
+       and c.status <> 'ended'
+  ),
+  replay as (
+    select m.cid, m.cstatus, m.pausa_em,
+           rc.ord as rord, rc.ledger_id as rledger, rc.expires_on as rexp,
+           rc.duration_min as rdur,
+           ml.created_at as rcriado, ml.reason::text as rreason,
+           ci.starts_at_utc as raula,
+           case when au.autor in ('student', 'teacher') then au.autor end as rautor
+      from meus m
+      cross join lateral public._makeup_remaining_credits(m.cid) rc
+      join makeup_ledger ml on ml.id = rc.ledger_id
+      left join class_instances ci on ci.id = ml.class_instance_id
+      left join lateral (
+        select a.diff ->> 'cancelled_by' as autor
+          from audit_log a
+         where ml.class_instance_id is not null
+           and a.entity = 'class_instances'
+           and a.entity_id = ml.class_instance_id::text
+           and a.action in ('cancel_class', 'no_show_student', 'no_show_teacher')
+         order by a.at desc, a.id desc
+         limit 1
+      ) au on true
+  ),
+  classificado as (
+    select r.*,
+           (r.cstatus = 'paused'
+            and r.pausa_em is not null
+            and r.rexp <> 'infinity'::date
+            and r.rexp >= r.pausa_em) as rcongelado
+      from replay r
+  )
+  select cl.cid,
+         cl.cstatus,
+         cl.rord,
+         cl.rledger,
+         nullif(cl.rexp, 'infinity'::date),
+         case when cl.rexp = 'infinity'::date then null else (cl.rexp - v_hoje) end,
+         (not cl.rcongelado and cl.rexp <> 'infinity'::date and cl.rexp < v_hoje),
+         cl.rcongelado,
+         cl.rdur,
+         cl.rreason,
+         cl.rcriado,
+         null::text,
+         cl.raula,
+         cl.rautor
+    from classificado cl
+   where cl.rcongelado
+      or cl.rexp = 'infinity'::date
+      or cl.rexp >= v_hoje - v_memoria
+   order by cl.cid, cl.rexp, cl.rord;
+end;
+$$;
+
+revoke execute on function public.student_credit_statement(integer) from public, anon;
+grant execute on function public.student_credit_statement(integer) to authenticated, service_role;
+
+-- A reposição já marcada saiu do saldo. Seguir as trocas de horário até
+-- a aula vigente, com a RLS do aluno em cada etapa. UNION elimina ciclos.
+create or replace function public.student_reserved_lessons()
+returns table (instance_id uuid, starts_at_utc timestamptz, duration_min integer, paused boolean)
+language sql stable security invoker
+set search_path = public, pg_temp
+as $$
+  with recursive cadeia (contrato, aula, em_pausa) as (
+    select ml.contract_id, ml.class_instance_id, ct.status = 'paused'
+      from public.makeup_ledger ml
+      join public.contracts ct on ct.id = ml.contract_id
+     where (select public.app_role()) = 'student'
+       and ct.id in (select public.my_contract_ids())
+       and ct.status in ('active', 'paused')
+       and ml.delta < 0 and ml.class_instance_id is not null
+    union
+    select c.contrato, f.id, c.em_pausa
+      from cadeia c
+      join public.class_instances f on f.reschedule_of = c.aula and f.contract_id = c.contrato
+  )
+  select ci.id, ci.starts_at_utc, (extract(epoch from ci.ends_at_utc - ci.starts_at_utc) / 60)::int, c.em_pausa
+    from cadeia c
+    join public.class_instances ci on ci.id = c.aula and ci.contract_id = c.contrato
+   where ci.state = 'scheduled' and ci.starts_at_utc >= now()
+   order by ci.starts_at_utc, ci.id;
+$$;
+
+revoke execute on function public.student_reserved_lessons() from public, anon, authenticated, service_role;
+grant execute on function public.student_reserved_lessons() to authenticated;

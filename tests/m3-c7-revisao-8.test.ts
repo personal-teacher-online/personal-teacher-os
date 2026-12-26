@@ -361,7 +361,7 @@ describe('P3 · crédito reservado numa reposição REMARCADA continua reservado
     expect(consultas).toContain("supabase.rpc('admin_reserved_credits'")
     expect(consultas).not.toContain("eq('class_instances.state', 'scheduled')")
     const ficha = codigo('src/data/admin/ficha.ts')
-    expect(ficha).toContain('contarCreditosReservados(supabase, ids)')
+    expect(ficha).toContain('contarCreditosReservados(supabase, idsAgendaveis)')
   })
 
   it('a RPC é da administração', async () => {

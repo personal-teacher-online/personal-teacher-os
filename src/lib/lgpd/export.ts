@@ -112,7 +112,7 @@ export async function buildStudentExport(
     contractIds.length
       ? supabase
           .from('makeup_ledger')
-          .select('id, contract_id, delta, reason, expires_on, duration_min, note, created_at')
+          .select('id, contract_id, delta, reason, expires_on, duration_min, created_at')
           .in('contract_id', contractIds)
           .order('created_at')
       : vazio,
