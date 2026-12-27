@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
 // O painel lateral aberto pela URL (`PainelDeUrl`): fechar e abrir o mesmo de novo, o lugar da
-// página em que a pessoa estava, o Esc de uma lista de sugestões aberta dentro dele e o texto
-// que ainda não foi salvo.
+// página em que a pessoa estava, o Esc de uma lista de sugestões aberta dentro dele, o texto
+// que ainda não foi salvo e a gravação em curso.
 //
 // O roteador daqui imita o do Next no que importa: a troca de endereço é uma transição, e a
 // tela só muda quando a resposta chega. Pedido novo passa na frente do que ainda corre.
@@ -12,8 +12,11 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ClickFeedback } from '@/components/ClickFeedback'
 import { FlexgeLessonPicker } from '@/components/FlexgeLessonPicker'
+import { ManterDigitado } from '@/components/kit/ManterDigitado'
 import { PainelDeUrl } from '@/components/kit/painel-de-url'
+import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
 
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -32,7 +35,10 @@ vi.mock('next/navigation', () => ({
       roteador.ir(para)
     },
   }),
+  usePathname: () => FICHA,
+  useSearchParams: () => SEM_BUSCA,
 }))
+const SEM_BUSCA = new URLSearchParams()
 
 function Tela({ children }: { children: ReactNode }) {
   const [rota, mudar] = useState<string | Promise<string>>(MODULO)
@@ -42,6 +48,11 @@ function Tela({ children }: { children: ReactNode }) {
   }, [])
   return (typeof rota === 'string' ? rota : use(rota)) === MODULO ? children : null
 }
+
+/** A gravação fica em curso até o caso responder por ela. */
+const gravacoes: Array<() => void> = []
+const gravar = () => new Promise<void>((ok) => gravacoes.push(ok))
+const gravacaoTerminar = () => act(async () => { for (const ok of gravacoes.splice(0)) ok() })
 
 let caixa: HTMLDivElement
 let raiz: Root
@@ -54,6 +65,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   // A volta de um painel fechado no fim do caso é pedida aqui, e não no caso seguinte.
+  await gravacaoTerminar()
   await saidaTerminar()
   await act(async () => raiz.unmount())
   caixa.remove()
@@ -66,15 +78,19 @@ async function abrir({ pergunta = true } = {}) {
   await act(async () => {
     raiz = createRoot(caixa)
     raiz.render(h(Fragment, null,
+      h(ClickFeedback),
       h('a', { href: MODULO }, 'Personalizar'),
       h(Tela, null,
         h(PainelDeUrl, {
           titulo: 'Módulo 2',
           voltarPara: FICHA,
           confirmarDescarte: pergunta,
-          children: h('form', null,
+          children: h('form', { action: gravar },
+            h(SoltarEnvio),
+            h(ManterDigitado),
             h('textarea', { name: 'theme', defaultValue: 'Tema salvo' }),
-            h(FlexgeLessonPicker, { idName: 'aula_id', hrefName: 'aula_href' })),
+            h(FlexgeLessonPicker, { idName: 'aula_id', hrefName: 'aula_href' }),
+            h('button', { type: 'submit' }, 'Salvar')),
         }))))
   })
 }
@@ -91,6 +107,11 @@ const botao = (nome: string) => {
 const clicar = (nome: string) => act(async () => botao(nome).click())
 const esc = () => act(async () => {
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+})
+const clicarFora = () => act(async () => {
+  const veu = document.querySelector<HTMLElement>('[data-slot=sheet-overlay]')!
+  veu.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+  veu.click()
 })
 /** A volta espera a animação de saída antes de pedir a tela. */
 const saidaTerminar = () => act(async () => { await new Promise((ok) => setTimeout(ok, 220)) })
@@ -232,25 +253,73 @@ describe('PainelDeUrl — o que ainda não foi salvo', () => {
     expect(tema()).toBeNull()
   })
 
-  it('com a gravação em curso, fecha sem perguntar: o texto já foi enviado', async () => {
-    await abrir()
-    escrever('Falar da viagem')
-    document.querySelector('form')!.setAttribute('data-submitting', '')
-    await clicar('Fechar')
-    expect(pergunta()).toBeNull()
-    expect(tema()).toBeNull()
-  })
-
-  it('painel que não pede a pergunta fecha direto, como sempre', async () => {
-    await abrir({ pergunta: false })
-    escrever('Falar da viagem')
-    await clicar('Fechar')
-    expect(pergunta()).toBeNull()
-    expect(tema()).toBeNull()
-  })
+  it.each([['', async () => {}], [', também com a gravação em curso', () => clicar('Salvar')]])(
+    'painel que não pede a pergunta fecha direto, como sempre%s', async (_, antes) => {
+      await abrir({ pergunta: false })
+      escrever('Falar da viagem')
+      await antes()
+      await clicar('Fechar')
+      expect(pergunta()).toBeNull()
+      expect(tema()).toBeNull()
+      await saidaTerminar()
+      expect(pedidos()).toBe(1)
+    })
 
   it('o painel do módulo, na ficha da professora, pede', () => {
     const ficha = readFileSync(path.resolve(__dirname, '../src/app/teacher/alunos/[contract]/page.tsx'), 'utf8')
     expect(ficha).toMatch(/<PainelDeUrl [^>]*\bconfirmarDescarte\b/)
+  })
+})
+
+describe('PainelDeUrl — com a gravação em curso', () => {
+  it.each([
+    ['o X', () => clicar('Fechar')],
+    ['o Esc', () => esc()],
+    ['o clique fora', () => clicarFora()],
+  ])('%s não fecha nem pergunta; se ela é recusada, o texto está no campo e o painel volta a fechar', async (_, sair) => {
+    await abrir()
+    escrever('Falar da viagem')
+    await clicar('Salvar')
+    await sair()
+    await saidaTerminar()
+    expect(pergunta()).toBeNull()
+    expect(tema()!.value).toBe('Falar da viagem')
+
+    await gravacaoTerminar()
+    expect(tema()!.value).toBe('Falar da viagem')
+    await sair()
+    expect(pergunta()!.textContent).toContain('Descartar o que você escreveu?')
+    expect(pedidos()).toBe(0)
+  })
+
+  it('a que não responde não prende ninguém: o X passa a perguntar, e quem sai carrega a página de novo', async () => {
+    const carregar = vi.fn()
+    const deVerdade = window.location
+    Object.defineProperty(window, 'location', { value: { href: MODULO, assign: carregar }, configurable: true, writable: true })
+    try {
+      await abrir()
+      escrever('Falar da viagem')
+      await clicar('Salvar')
+      const salvou = Date.now()
+      const relogio = vi.spyOn(Date, 'now').mockReturnValue(salvou + 11_000)
+      await clicar('Fechar')
+      expect(pergunta()).toBeNull()
+
+      relogio.mockReturnValue(salvou + 13_000)
+      await clicar('Fechar')
+      expect(pergunta()!.textContent).toContain('Fechar sem esperar a gravação?')
+      await clicar('Continuar esperando')
+      expect(tema()!.value).toBe('Falar da viagem')
+      await clicar('Fechar')
+      await clicar('Fechar assim mesmo')
+      expect(tema()).toBeNull()
+      await saidaTerminar()
+      // O roteador só trocaria de tela quando ela respondesse.
+      expect(carregar).toHaveBeenCalledExactlyOnceWith(FICHA)
+      expect(pedidos()).toBe(0)
+    } finally {
+      vi.restoreAllMocks()
+      Object.defineProperty(window, 'location', { value: deVerdade, configurable: true, writable: true })
+    }
   })
 })

@@ -42,6 +42,22 @@ import {
   SheetTitle,
 } from '@/components/kit/sheet'
 
+/** Quanto uma gravação sem resposta segura o painel aberto: o cinto de 12 s do `ClickFeedback`. */
+const ESPERA_DA_GRAVACAO_MS = 12_000
+
+const DESCARTAR = {
+  titulo: 'Descartar o que você escreveu?',
+  frase: 'As mudanças deste painel ainda não foram salvas.',
+  ficar: 'Continuar escrevendo',
+  sair: 'Descartar',
+}
+const SEM_RESPOSTA = {
+  titulo: 'Fechar sem esperar a gravação?',
+  frase: 'Ela está demorando, e o que você escreveu pode não ter sido salvo. Confira depois de fechar.',
+  ficar: 'Continuar esperando',
+  sair: 'Fechar assim mesmo',
+}
+
 /** O que os formulários do painel mandariam se fossem enviados agora. */
 function preenchido(painel: HTMLElement): string {
   return JSON.stringify([...painel.querySelectorAll('form')].map((f) => [...new FormData(f)]))
@@ -69,17 +85,23 @@ export function PainelDeUrl({
    * responsabilidade de manter a anatomia medida.
    */
   bruto?: boolean
-  /** ✕, Esc e véu perguntam antes de fechar quando há algo preenchido que ainda não foi salvo */
+  /**
+   * ✕, Esc e véu perguntam antes de fechar quando há algo preenchido que ainda não foi salvo, e
+   * não fecham com a gravação em curso: aceita, o painel fecha sozinho; recusada, o texto está no
+   * campo; sem rede, vem a tela de erro.
+   */
   confirmarDescarte?: boolean
   children: ReactNode
 }) {
   const router = useRouter()
   const [aberto, setAberto] = useState(true)
   const [perguntando, setPerguntando] = useState(false)
+  const [pergunta, setPergunta] = useState(DESCARTAR)
   const painel = useRef<HTMLDivElement | null>(null)
   const comoVeio = useRef('')
   const cursor = useRef<HTMLElement | null>(null)
   const quemAbriu = useRef<HTMLElement | null>(null)
+  const enviadoEm = useRef(0)
 
   // O conteúdo entra na tela depois desta casca, num portal: é aqui que se sabe como ele veio.
   const montar = useCallback(
@@ -90,12 +112,21 @@ export function PainelDeUrl({
     [confirmarDescarte],
   )
 
+  /** A gravação ainda não respondeu (a marca no formulário é do `ClickFeedback`). */
+  function gravando() {
+    return Boolean(confirmarDescarte && painel.current?.querySelector('form[data-submitting]'))
+  }
+
   function fechar() {
+    const semResposta = gravando()
     setAberto(false)
     // A navegação espera a animação de saída (180 ms, o mesmo
     // `--duration-overlay-exit` do kit): fechar e navegar no mesmo quadro
     // corta o painel pela metade.
     setTimeout(() => {
+      // O roteador só troca de tela depois que a gravação responde: quem cansou de esperar sai
+      // carregando a página.
+      if (semResposta) return window.location.assign(voltarPara)
       startTransition(() => {
         // Vale junto com a tela nova, que não tem mais este painel. Se no meio
         // da volta a pessoa pediu este mesmo endereço, o painel nem sai da
@@ -108,11 +139,12 @@ export function PainelDeUrl({
 
   function pedirParaFechar() {
     if (perguntando) return
+    if (gravando() && Date.now() - enviadoEm.current < ESPERA_DA_GRAVACAO_MS) return
     const el = painel.current
-    // Com a gravação em curso, o que está escrito já foi enviado.
-    const semSalvar = confirmarDescarte && el && !el.querySelector('form[data-submitting]') && preenchido(el) !== comoVeio.current
+    const semSalvar = confirmarDescarte && el && preenchido(el) !== comoVeio.current
     if (!semSalvar) return fechar()
     cursor.current = document.activeElement as HTMLElement | null
+    setPergunta(gravando() ? SEM_RESPOSTA : DESCARTAR)
     setPerguntando(true)
   }
 
@@ -131,6 +163,9 @@ export function PainelDeUrl({
           quemAbriu.current = document.activeElement as HTMLElement | null
         }}
         onCloseAutoFocus={() => quemAbriu.current?.focus({ preventScroll: true })}
+        onSubmit={() => {
+          enviadoEm.current = Date.now()
+        }}
         onEscapeKeyDown={(e) => {
           // Com a lista de sugestões de um campo aberta, o Esc é dela. O painel
           // o recebe primeiro, então é ele que tem de abrir mão.
@@ -151,11 +186,11 @@ export function PainelDeUrl({
         <AlertDialog open={perguntando} onOpenChange={setPerguntando}>
           <AlertDialogContent onCloseAutoFocus={() => cursor.current?.focus()}>
             <AlertDialogHeader>
-              <AlertDialogTitle>Descartar o que você escreveu?</AlertDialogTitle>
-              <AlertDialogDescription>As mudanças deste painel ainda não foram salvas.</AlertDialogDescription>
+              <AlertDialogTitle>{pergunta.titulo}</AlertDialogTitle>
+              <AlertDialogDescription>{pergunta.frase}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Continuar escrevendo</AlertDialogCancel>
+              <AlertDialogCancel>{pergunta.ficar}</AlertDialogCancel>
               {/* Botão solto, e não o `AlertDialogAction`: a tinta que ele veste
                   vence o vermelho no toque. */}
               <button
@@ -167,7 +202,7 @@ export function PainelDeUrl({
                   fechar()
                 }}
               >
-                Descartar
+                {pergunta.sair}
               </button>
             </AlertDialogFooter>
           </AlertDialogContent>

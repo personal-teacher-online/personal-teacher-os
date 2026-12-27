@@ -193,6 +193,11 @@ Parada quer dizer: a resposta chegou inteira, e a tela não mudou até o fim da 
 - **O cinto de 12 s sai de cena enquanto o `SoltarEnvio` está no envio.** Com ele, a ação de 15 s soltava o botão aos 12 s
   e aceitava um segundo envio. Conexão que cai ou servidor que responde erro não prende ninguém: a tela de erro, com
   "Tentar de novo", aparece em até 1,4 s.
+- **O painel do módulo espera a gravação.** Enquanto uma ação corre, o roteador não troca de tela: com a resposta segurada,
+  quem fechava o painel ficava na ficha, e nenhum link dela respondia até a gravação terminar. O painel que pergunta antes
+  de descartar (`confirmarDescarte`, só o do módulo) agora fica aberto: aceita, ele fecha sozinho; recusada, o texto está
+  no campo. Passados 12 s sem resposta, ele deixa sair e carrega a página, como o `ResgateDoEnvio`. O voltar do navegador
+  fecha o painel a qualquer momento, mas os links da ficha continuam esperando a gravação.
 - **Fechar um painel e abrir o mesmo em seguida** parava por outro motivo. O clique que chega antes de a volta terminar pede
   o endereço em que a tela ainda está. O painel nem chega a sair, e continuava fechado, porque é ele que guarda isso
   (`PainelDeUrl`). Com a resposta em 600 ms e o clique 400 ms depois de fechar, "Personalizar" parou em 22 de 22 rodadas, no
