@@ -55,6 +55,9 @@ agendamento do React.
 
 ### A corrida só aparece quando o redirect volta para a MESMA url
 
+> Corrigido em 26/12/2026: ela aparece também quando o endereço muda, no `redirect` de uma ação do painel da professora e
+> no clique de um link, em qualquer papel. Medição no segundo adendo. O que segue vale para as ações do portal medidas aqui.
+
 Medição decisiva, 10 rodadas: a etapa 1 → 2 do briefing (caminho de SUCESSO, em
 que `redirect` leva para `?etapa=2`, endereço DIFERENTE do atual) avançou
 **10 de 10 em ~130 ms**, sem uma única perda. Os dois casos que travam —
@@ -142,3 +145,65 @@ Nenhum recado perdido, nenhum acima de 10 s.
 - **Fora do portal:** admin e teacher usam o mesmo padrão de action + redirect e
   não foram instrumentados nesta rodada. Se o mesmo sintoma aparecer lá, o
   `ResgateDoEnvio` é reusável como está — é peça de kit.
+
+## Adendo (26/12/2026) — a ficha do aluno no painel da professora
+
+As ações da ficha (gerar plano, sugerir temas, usar sugestão e módulo recusado) terminam em `refresh()`, na mesma tela.
+A corrida desta ADR também acontece ali. Medido na bancada, build de produção, Chromium sem janela, sem recado anterior
+na tela:
+
+| ficha, "Sugerir temas com IA" | até 1 s | sem recado, botão preso até 12 s |
+|---|---|---|
+| só `refresh()` (12 rodadas) | 8 | 4 |
+| com `SoltarEnvio` (24 rodadas) | 24 (a mais lenta em 825 ms) | 0 |
+
+- **Peça nova:** `src/components/kit/SoltarEnvio.tsx`. Enquanto o envio está em curso, ela pede um render a cada 400 ms, o
+  que faz o React desenhar a tela que já chegou. No fim, solta o formulário que o `ClickFeedback` travou. O render é
+  atendido pelo `ClickFeedback`, fora do formulário: no React 19.2.4 dos testes, um `setState` dentro dele zera o
+  `pending` com a ação ainda correndo.
+- **Por que não o `ResgateDoEnvio`:** a sugestão da IA passa de 3 s, e a recarga cortaria a ação no meio (preço 1 acima).
+- **A decisão 4 continua:** o intervalo do `BotaoEntrar` não muda. Aqui o render é pedido só durante o envio, por
+  quem enviou, e não depende de haver um contador na tela.
+- As telas que usam o `ResgateDoEnvio` ficam como estão.
+
+## Segundo adendo (26/12/2026) — a troca de endereço também perde a tela
+
+Confirmar uma remarcação leva a professora de `/teacher/remarcar/…` para `/teacher?aba=aulas`: outro endereço. A corrida
+acontece ali do mesmo jeito, e acontece no clique de um link, sem ação nenhuma. Medido na bancada, build de produção, um
+clique por rodada, sem intermediário na rede:
+
+| o que se clica | rodadas paradas antes | rodadas paradas depois |
+|---|---|---|
+| "Confirmar remarcação" (computador, celular e Chrome) | 24 de 40 | 0 de 64 |
+| "remarcar", na aba Aulas | 17 de 91 | 0 de 70 |
+| "Escolher outro horário" | 10 de 66 | 0 de 70 |
+| "fechar", no painel de disponibilidade | 53 de 64 | 0 de 64 |
+| semana anterior e próxima | 10 de 92 | 0 de 92 |
+| abas do painel | 10 de 92 | 0 de 92 |
+| "Abrir", em Seus alunos (computador e celular) | 0 de 77 | 0 de 77 |
+| "Personalizar", na ficha (computador e celular) | 0 de 77 | 0 de 77 |
+| voltar da ficha para Seus alunos | 0 de 32 | 0 de 32 |
+
+Parada quer dizer: a resposta chegou inteira, e a tela não mudou até o fim da espera, que foi de 6 a 45 s.
+
+- **O `SoltarEnvio` serve também à ação que termina em `redirect`.** O formulário de confirmar a remarcação o monta.
+- **Peça nova:** `src/components/kit/SoltarNavegacao.tsx`, o mesmo pedido de render para um link, por `useLinkStatus`.
+  As telas do painel da professora importam de lá o `Link`, já com ela dentro. O horário da lista, "Abrir",
+  "Personalizar" e voltar não pararam nas medições, mas são o mesmo tipo de link.
+- **O cinto de 12 s sai de cena enquanto o `SoltarEnvio` está no envio.** Com ele, a ação de 15 s soltava o botão aos 12 s
+  e aceitava um segundo envio. Conexão que cai ou servidor que responde erro não prende ninguém: a tela de erro, com
+  "Tentar de novo", aparece em até 1,4 s.
+- **O painel do módulo espera a gravação.** Enquanto uma ação corre, o roteador não troca de tela: com a resposta segurada,
+  quem fechava o painel ficava na ficha, e nenhum link dela respondia até a gravação terminar. O painel que pergunta antes
+  de descartar (`confirmarDescarte`, só o do módulo) agora fica aberto: aceita, ele fecha sozinho; recusada, o texto está
+  no campo. Passados 12 s sem resposta, ele deixa sair e carrega a página, como o `ResgateDoEnvio`. O voltar do navegador
+  fecha o painel a qualquer momento, mas os links da ficha continuam esperando a gravação.
+- **Fechar um painel e abrir o mesmo em seguida** parava por outro motivo. O clique que chega antes de a volta terminar pede
+  o endereço em que a tela ainda está. O painel nem chega a sair, e continuava fechado, porque é ele que guarda isso
+  (`PainelDeUrl`). Com a resposta em 600 ms e o clique 400 ms depois de fechar, "Personalizar" parou em 22 de 22 rodadas, no
+  computador e no celular. Agora o "aberto" volta na mesma transição que troca a tela: o painel que sai não reaparece, e o
+  que foi pedido de novo abre. Depois da mudança, 0 de 32. Vale também para os painéis da administração.
+- **Seguem com a corrida** os formulários da professora que não montam a peça: cancelar aula parou em 4 de 6 rodadas, e
+  criar janela semanal, em 7 de 10.
+- **Fora do painel dela, os links não mudaram.** "Remarcar", no início do aluno, parou em 23 de 65 cliques, e o "fechar" de
+  "Marcar encontro", na administração, em 6 de 30.

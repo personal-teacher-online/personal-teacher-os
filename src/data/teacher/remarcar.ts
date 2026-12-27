@@ -15,6 +15,8 @@
 // Recebe o cliente por parâmetro (sem `server-only`): testável com um falso.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { DateTime } from 'luxon'
+import { fmtStudentLocal } from '@/lib/format'
 import { janelaEncosta, medidaDaJanelaMs } from '@/lib/windows'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,7 +42,6 @@ export interface AulaDaRemarcacao {
   starts_at_utc: string
   ends_at_utc: string
   state: string
-  local_time_snapshot: string | null
   student_label: string | null
 }
 
@@ -89,7 +90,7 @@ export async function carregarRemarcacao(
 
   const { data: aula, error: erroAula } = await supabase
     .from('teacher_agenda')
-    .select('id, starts_at_utc, ends_at_utc, state, local_time_snapshot, student_label')
+    .select('id, starts_at_utc, ends_at_utc, state, student_label')
     .eq('id', instanceId)
     .maybeSingle()
   if (erroAula) {
@@ -99,6 +100,81 @@ export async function carregarRemarcacao(
   if (!aula) return { tipo: 'nao_encontrada' }
 
   return { tipo: 'ok', professora, aula }
+}
+
+// ── OS ALUNOS DE CADA AULA E O EFEITO DA TROCA (`teacher_class_details`) ──
+//
+// Aulas, grade e remarcar leem a hora do aluno daqui, e por isso dizem a mesma: o fuso é
+// o do CADASTRO dele, o do e-mail da remarcação (`src/lib/email/notify.ts`).
+//
+// O efeito é do banco, na ordem de decisão de `reschedule_class_at`. Aqui ele só vira
+// frase, antes de ela escolher e escrever o motivo. Quem decide é a RPC (Lei 3).
+
+export interface AlunoDaAula {
+  display_name: string
+  iana_tz: string
+}
+
+export interface DetalheDaAula {
+  instance_id: string
+  efeito: string
+  min_notice_hours: number
+  students: AlunoDaAula[]
+}
+
+/** null = a leitura falhou. A tela diz: calar a hora do aluno afirmaria que ela é igual à dela. */
+export async function lerDetalhesDasAulas(
+  supabase: SupabaseClient,
+  aulas: string[],
+): Promise<Map<string, DetalheDaAula> | null> {
+  if (!aulas.length) return new Map()
+  const { data, error } = await supabase.rpc('teacher_class_details', { p_instances: aulas })
+  if (error || !Array.isArray(data) || data.length < aulas.length) {
+    console.error('[aulas da professora · leitura dos alunos falhou]', error?.message ?? 'resposta incompleta')
+    return null
+  }
+  return new Map((data as DetalheDaAula[]).map((d) => [d.instance_id, d]))
+}
+
+/** Por que esta aula não muda para horário nenhum; null = pode remarcar. */
+export function impedimentoDaTroca(
+  { efeito, min_notice_hours, students }: Pick<DetalheDaAula, 'efeito' | 'min_notice_hours' | 'students'>,
+): string | null {
+  switch (efeito) {
+    case 'contrato_inativo':
+      // Renovado: o contrato antigo encerra na hora, e as aulas até a virada continuam nele.
+      // A administração também não troca o horário (#255). O que ela consegue é o que a frase
+      // diz: em casal, o banco só aceita aula avulsa no contrato novo depois que ele começa.
+      return `Esta aula ainda é do contrato anterior, que já foi renovado, e por isso não muda de horário. Se ela não puder acontecer, peça à administração${
+        students.length > 1
+          ? ' para cancelar. A aula nova só pode ser marcada depois que o contrato novo começar.'
+          : ': ela cancela esta aula e marca outra no contrato novo.'
+      }`
+    case 'ja_comecou':
+      return 'Esta aula já começou e não muda mais de horário.'
+    case 'fora_do_aviso':
+      return `Faltam menos de ${min_notice_hours} h para esta aula, o aviso mínimo do contrato, e por isso ela não muda mais de horário. Se não puder acontecer, cancele em Suas aulas: o aluno ganha crédito.`
+    case 'nao_agendada':
+      return 'Essa aula já não está agendada.'
+    case 'nao_remarcavel':
+      return 'Só aula particular muda de horário por aqui.'
+    default:
+      return null
+  }
+}
+
+/**
+ * O que a tela diz da hora do aluno num instante, com o dia. Vazio quando o
+ * relógio dele marca o mesmo que o dela. Em turma com fusos diferentes, uma
+ * linha por pessoa.
+ */
+export function horaDosAlunos(isoUtc: string, tzDaProfessora: string, alunos: readonly AlunoDaAula[]): string[] {
+  const relogio = (tz: string) => DateTime.fromISO(isoUtc).setZone(tz).toFormat('yyyy-LL-dd HH:mm')
+  if (alunos.every((a) => relogio(a.iana_tz) === relogio(tzDaProfessora))) return []
+  if (new Set(alunos.map((a) => a.iana_tz)).size === 1) {
+    return [`${alunos.length > 1 ? 'Alunos' : 'Aluno'}: ${fmtStudentLocal(isoUtc, alunos[0].iana_tz)}`]
+  }
+  return alunos.map((a) => `${a.display_name}: ${fmtStudentLocal(isoUtc, a.iana_tz)}`)
 }
 
 // ── OS HORÁRIOS QUE ENCOSTAM EM REPOSIÇÃO PUBLICADA (migration 20261029000100) ──
@@ -117,17 +193,17 @@ export interface JanelasEMedida {
 }
 
 export async function lerJanelasEMedida(
-  admin: SupabaseClient,
+  supabase: SupabaseClient,
   teacherId: string,
 ): Promise<{ ok: true; dado: JanelasEMedida } | { ok: false }> {
   const [janelas, medida] = await Promise.all([
-    admin
+    supabase
       .from('reschedule_windows')
       .select('starts_at_utc')
       .eq('teacher_id', teacherId)
       .eq('state', 'publicada')
       .gt('starts_at_utc', new Date().toISOString()),
-    admin.rpc('teacher_window_span_min', { p_teacher: teacherId }),
+    supabase.rpc('teacher_window_span_min', { p_teacher: teacherId }),
   ])
   if (janelas.error) {
     console.error('[remarcar · leitura das janelas falhou]', janelas.error.message)

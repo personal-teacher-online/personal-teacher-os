@@ -1,7 +1,7 @@
 // Vocabulário de UI das áreas internas ("Papel & Tinta" — Design.md).
 // Fonte ÚNICA das classes/peças repetidas: admin, teacher e portal importam
 // daqui para o conjunto inteiro envelhecer junto. Server-safe (zero client JS).
-import type { ReactNode } from 'react'
+import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import Link from 'next/link'
 
 /* ---------- controles de formulário ---------- */
@@ -198,18 +198,19 @@ export const toolbarLink =
 
 /** Painel lateral ABERTO por estado de URL (?novo=…): a lista fica por baixo,
  * o form desliza pela direita — padrão TutorBird pedido no e2e (S2-14 e
- * objeções da sessão 2). Server-safe: overlay e ✕ são Links para closeHref. */
-export function SidePanel({ title, closeHref, children }: { title: string; closeHref: string; children: ReactNode }) {
+ * objeções da sessão 2). Server-safe: overlay e ✕ são Links para closeHref.
+ * O painel da professora passa o `Link` do kit, que fecha assim que a resposta chega (ADR-030). */
+export function SidePanel({ title, closeHref, children, Link: LinkDeFechar = Link }: { title: string; closeHref: string; children: ReactNode; Link?: ComponentType<ComponentProps<typeof Link>> }) {
   return (
     <div className="fixed inset-0 z-50">
-      <Link href={closeHref} aria-label="Fechar painel" className="absolute inset-0 bg-ink-900/25" />
+      <LinkDeFechar href={closeHref} aria-label="Fechar painel" className="absolute inset-0 bg-ink-900/25" />
       <aside className="absolute inset-y-0 right-0 flex w-full max-w-2xl flex-col overflow-y-auto border-l border-line bg-paper-0 shadow-(--shadow-pop)">
         <div className="brand-thread shrink-0" aria-hidden />
         <div className="flex items-baseline justify-between gap-3 px-6 pt-5 pb-4">
           <h2 className="font-display text-xl font-bold text-ink-900">{title}</h2>
-          <Link href={closeHref} className="text-xs font-semibold text-ink-400 transition-colors hover:text-ink-900">
+          <LinkDeFechar href={closeHref} className="text-xs font-semibold text-ink-400 transition-colors hover:text-ink-900">
             ✕ fechar
-          </Link>
+          </LinkDeFechar>
         </div>
         <div className="flex-1 px-6 pb-10">{children}</div>
       </aside>

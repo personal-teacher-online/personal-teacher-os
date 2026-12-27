@@ -34,7 +34,7 @@
 // campo inválido sozinho também não, porque um form com `noValidate` e sem
 // `FormValidado` enviaria mesmo inválido. Form válido = nada muda: a marca fica
 // até a rota trocar, o `pageshow` ou o cinto de 12s.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { endNavProgress, shouldTrackNavigation, startNavProgress } from '@/lib/nav-progress'
 
@@ -47,7 +47,8 @@ import { endNavProgress, shouldTrackNavigation, startNavProgress } from '@/lib/n
  */
 const cintos = new WeakMap<HTMLFormElement, ReturnType<typeof setTimeout>>()
 
-function destravar(form: HTMLFormElement) {
+/** Também usada pelo `SoltarEnvio` (kit) quando a ação termina, fique a pessoa na mesma tela ou vá para outra. */
+export function destravar(form: HTMLFormElement) {
   const cinto = cintos.get(form)
   if (cinto !== undefined) {
     clearTimeout(cinto)
@@ -73,6 +74,37 @@ function temCampoInvalido(form: HTMLFormElement): boolean {
       el.willValidate &&
       !el.validity.valid,
   )
+}
+
+/**
+ * Desliga o cinto de 12s do formulário: a trava passa a valer até alguém chamar `destravar`.
+ *
+ * Só para quem sabe quando o envio termina (o `SoltarEnvio`, pelo `pending`). Sem isto, a ação
+ * que passa de 12s solta o botão ainda em curso, e o segundo clique vira um segundo envio.
+ */
+export function segurarAteTerminar(form: HTMLFormElement) {
+  clearTimeout(cintos.get(form))
+  cintos.delete(form)
+}
+
+let aoPedirRender: (() => void) | null = null
+
+/** Pede um render ao React. Só o `SoltarEnvio` e o `SoltarNavegacao` chamam, durante a espera (adendo do ADR-030). */
+export function pedirRender() {
+  aoPedirRender?.()
+}
+
+/** Atende o `pedirRender` daqui, fora de qualquer formulário: um `setState` dentro do que está
+ *  enviando faz o React 19.2 dar o envio por terminado antes da hora. */
+function Render() {
+  const [, contar] = useState(0)
+  useEffect(() => {
+    aoPedirRender = () => contar((n) => n + 1)
+    return () => {
+      aoPedirRender = null
+    }
+  }, [])
+  return null
 }
 
 export function ClickFeedback() {
@@ -159,5 +191,10 @@ export function ClickFeedback() {
     }
   }, [])
 
-  return <div id="nav-progress" aria-hidden="true" />
+  return (
+    <>
+      <Render />
+      <div id="nav-progress" aria-hidden="true" />
+    </>
+  )
 }

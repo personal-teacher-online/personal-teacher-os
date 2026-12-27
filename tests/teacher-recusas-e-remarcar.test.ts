@@ -12,9 +12,14 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { carregarRemarcacao, lerJanelasEMedida, semEncostoEmJanela } from '@/data/teacher/remarcar'
+import ForaDaLista from '@/app/teacher/not-found'
+import {
+  carregarRemarcacao, horaDosAlunos, impedimentoDaTroca, lerDetalhesDasAulas, lerJanelasEMedida, semEncostoEmJanela,
+} from '@/data/teacher/remarcar'
 import { fraseDaRecusa, recusaParaTela, RECUSA_DESCONHECIDA } from '@/data/teacher/recusas'
 import { tomDoAviso } from '@/lib/kit/tom-do-aviso'
 
@@ -232,6 +237,93 @@ describe('a tela de remarcar não oferece o que a RPC recusa: horário que encos
   })
 })
 
+describe('aluno ou aula que não está mais com ela (404 da ficha e da remarcação)', () => {
+  it('a tela diz o que pode ter havido e leva de volta às duas listas', () => {
+    const html = renderToStaticMarkup(createElement(ForaDaLista))
+    expect(html).toContain('Este aluno ou esta aula não está na sua lista.')
+    expect(html).toContain('pausado ou encerrado')
+    expect(html).toMatch(/<a [^>]*href="\/teacher\?aba=alunos"[^>]*>Seus alunos/)
+    expect(html).toMatch(/<a [^>]*href="\/teacher\?aba=aulas"[^>]*>Suas aulas/)
+  })
+})
+
+describe('a hora do aluno ao lado da dela', () => {
+  // Sem o dia da semana, cuja abreviação muda com a versão do ICU.
+  const dizer = (iso: string, dela: string, ...tz: string[]) =>
+    horaDosAlunos(iso, dela, tz.map((iana_tz, i) => ({ display_name: ['Ana', 'Beto'][i], iana_tz })))
+      .map((linha) => linha.replace(/: \S+, /, ': '))
+
+  it('acompanha o horário de verão da cidade dele, com o dia', () => {
+    // 21:00 em Cuiabá nos dois casos. Lisboa adianta o relógio em 28/03/2027.
+    expect(dizer('2027-03-27T01:00:00Z', 'America/Cuiaba', 'Europe/Lisbon')).toEqual([
+      'Aluno: 27/03 às 01:00 (horário de Lisboa)',
+    ])
+    expect(dizer('2027-03-31T01:00:00Z', 'America/Cuiaba', 'Europe/Lisbon')).toEqual([
+      'Aluno: 31/03 às 02:00 (horário de Lisboa)',
+    ])
+  })
+
+  it('cala quando o relógio dele marca o mesmo que o dela, e só nesse dia', () => {
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'America/Cuiaba')).toEqual([])
+    // Outra cidade com a mesma hora: Nova York, no verão de lá, marca o mesmo que Cuiabá.
+    expect(dizer('2027-07-13T14:00:00Z', 'America/Cuiaba', 'America/New_York')).toEqual([])
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'America/New_York')).toEqual([
+      'Aluno: 12/01 às 09:00 (horário de Nova York)',
+    ])
+  })
+
+  it('casal: uma linha para os dois no mesmo fuso, uma por pessoa em fusos diferentes', () => {
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'Europe/Lisbon', 'Europe/Lisbon')).toEqual([
+      'Alunos: 12/01 às 14:00 (horário de Lisboa)',
+    ])
+    expect(dizer('2027-01-12T14:00:00Z', 'America/Cuiaba', 'Europe/Lisbon', 'America/Cuiaba')).toEqual([
+      'Ana: 12/01 às 14:00 (horário de Lisboa)',
+      'Beto: 12/01 às 10:00 (horário de Cuiabá)',
+    ])
+  })
+})
+
+describe('o efeito do banco vira frase, e a tela não decide', () => {
+  const pessoa = { display_name: 'Ana', iana_tz: 'America/Cuiaba' }
+  const frase = (efeito: string, students = [pessoa]) => impedimentoDaTroca({ efeito, min_notice_hours: 48, students })
+
+  it('cada recusa do banco tem a sua frase, sem o código interno', () => {
+    const recusas = ['contrato_inativo', 'ja_comecou', 'fora_do_aviso', 'nao_agendada', 'nao_remarcavel']
+    const frases = recusas.map((r) => frase(r))
+    expect(new Set(frases).size).toBe(recusas.length)
+    for (const f of frases) expect(f).toMatch(/^[A-ZÀ-Ú][^_]+\.$/)
+    expect(frase('fora_do_aviso')).toContain('menos de 48 h')
+  })
+
+  it('contrato renovado: em casal, a aula nova só é marcada depois que o contrato novo começa, e a frase diz', () => {
+    expect(frase('contrato_inativo')).toContain('marca outra no contrato novo')
+    const casal = frase('contrato_inativo', [pessoa, { ...pessoa, display_name: 'Beto' }])
+    expect(casal).toContain('peça à administração para cancelar')
+    expect(casal).toContain('só pode ser marcada depois que o contrato novo começar')
+    expect(casal).not.toContain('marca outra')
+  })
+
+  it('efeito que libera, ou que a tela ainda não conhece, não fecha a lista: quem recusa é a troca', () => {
+    expect(frase('remarcavel')).toBeNull()
+    expect(frase('efeito_novo')).toBeNull()
+  })
+
+  it('sem aula não há o que ler; resposta que não é lista, ou que não traz todas, é falha de leitura', async () => {
+    const rpc = vi.fn(async (): Promise<unknown> => ({ data: 45, error: null }))
+    const client = { rpc } as unknown as SupabaseClient
+    expect(await lerDetalhesDasAulas(client, [])).toEqual(new Map())
+    expect(rpc).not.toHaveBeenCalled()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await lerDetalhesDasAulas(client, ['a1'])).toBeNull()
+    expect(spy).toHaveBeenCalledTimes(1)
+    // Aula pedida que não voltou ficaria na tela sem a hora do aluno e sem aviso.
+    rpc.mockResolvedValue({ data: [{ instance_id: 'a1', efeito: 'remarcavel', min_notice_hours: 24, students: [pessoa] }], error: null })
+    expect(await lerDetalhesDasAulas(client, ['a1', 'a2'])).toBeNull()
+    expect((await lerDetalhesDasAulas(client, ['a1']))?.get('a1')?.students).toEqual([pessoa])
+    spy.mockRestore()
+  })
+})
+
 describe('carregarRemarcacao — a falha de leitura não vira "não vinculada" nem 404', () => {
   const ID = '5f0e7a3c-9b1d-4c2e-8a6f-1d2e3f4a5b6c'
   const PROF = { id: 't1', iana_tz: 'America/Cuiaba', display_name: 'Prof' }
@@ -240,7 +332,6 @@ describe('carregarRemarcacao — a falha de leitura não vira "não vinculada" n
     starts_at_utc: '2099-01-01T12:00:00Z',
     ends_at_utc: '2099-01-01T13:00:00Z',
     state: 'scheduled',
-    local_time_snapshot: null,
     student_label: 'Aluno',
   }
   type Resp = { data: unknown; error: { message: string } | null }

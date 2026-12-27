@@ -96,7 +96,7 @@
 //
 // Lei 1: Luxon SÓ formata/particiona para exibição — os instantes chegam em UTC.
 import type { ReactNode } from 'react'
-import Link from 'next/link'
+import { Link } from '@/components/kit/SoltarNavegacao'
 import { DateTime } from 'luxon'
 import { TEACHER_FILL, TEACHER_TINT, TEACHER_TEXT, TEACHER_BORDER, TEACHER_EDGE } from '@/components/ui'
 
@@ -153,6 +153,8 @@ interface Props {
 }
 
 const HOUR_PX = 64 // item 14.8: linha de hora mais alta (nomes completos, blocos legíveis)
+/** Espaço que uma janela da grade pede abaixo do bloco: a do casal em dois fusos mede 178 px, e nome comprido quebra em mais linhas. */
+const ALTURA_DA_JANELA = 240
 const WEEKDAYS_SHORT = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'] // item 14.2: semana na segunda
 
 interface Placed {
@@ -266,7 +268,8 @@ function EventLabel({ ev, start }: { ev: CalEvent; start: DateTime }) {
   )
 }
 
-function EventBlock({ p, top, height, left, width, hideLabel = false }: { p: Placed; top: number; height: number; left: string; width: string; hideLabel?: boolean }) {
+/** `janela`: o lado para onde a janela do evento abre (`ladoDaJanela`, no TimeGrid). */
+function EventBlock({ p, top, height, left, width, janela, hideLabel = false }: { p: Placed; top: number; height: number; left: string; width: string; janela: string; hideLabel?: boolean }) {
   const { ev, start } = p
   const style = { top, height: Math.max(height, 18), left, width } as const
   const hoverTitle = ev.hoverExtra ? `${ev.title} — ${ev.hoverExtra}` : ev.title
@@ -299,7 +302,7 @@ function EventBlock({ p, top, height, left, width, hideLabel = false }: { p: Pla
       <summary className="block h-full cursor-pointer list-none overflow-hidden px-1.5 py-0.5 whitespace-nowrap" title={hoverTitle}>
         {!hideLabel && <EventLabel ev={ev} start={start} />}
       </summary>
-      <div className="absolute top-full left-0 z-30 mt-1 w-72 rounded-card border border-line bg-paper-0 p-3 shadow-(--shadow-pop)">
+      <div className={`absolute z-30 w-72 rounded-card border border-line bg-paper-0 p-3 shadow-(--shadow-pop) ${janela}`}>
         {ev.popup}
       </div>
     </details>
@@ -320,6 +323,11 @@ function TimeGrid({ days, events, tz, dayHref, todayISO, slotHref, slotPopup }: 
   // linha do "agora": leitura por request é intencional (Server Component)
   const now = DateTime.now().setZone(tz)
   const nowTop = (now.hour + now.minute / 60 - hStart) * HOUR_PX
+  // A grade recorta o que passa da borda, e por isso a janela abre para dentro dela: do meio das
+  // colunas em diante, alinhada pela direita; perto do fim do dia, para cima. O gêmeo do kit não
+  // precisa disto: o balão dele fica fora da grade e mede a tela sozinho.
+  const ladoDaJanela = (centro: number, fim: number) =>
+    `${centro >= days.length / 2 ? 'right-0' : 'left-0'} ${totalH - fim < ALTURA_DA_JANELA ? 'bottom-full mb-1' : 'top-full mt-1'}`
 
   return (
     <div className="overflow-x-auto rounded-card border border-line-soft bg-paper-0 shadow-(--shadow-card)">
@@ -355,7 +363,7 @@ function TimeGrid({ days, events, tz, dayHref, todayISO, slotHref, slotPopup }: 
               </span>
             ))}
           </div>
-          {days.map((d) => {
+          {days.map((d, coluna) => {
             const iso = d.toFormat('yyyy-LL-dd')
             const dayEvents = byDay.get(iso) ?? []
             // item 14.1 (modelo Google): disponibilidade/ocupada/janela são
@@ -417,7 +425,7 @@ function TimeGrid({ days, events, tz, dayHref, todayISO, slotHref, slotPopup }: 
                               ＋ {hh}:{mm}
                             </span>
                           </summary>
-                          <div className={`absolute left-1 z-40 mt-1 w-64 rounded-card border border-line bg-paper-0 p-3 shadow-(--shadow-pop) ${i >= (hEnd - hStart) * 2 - 4 ? 'bottom-full mb-1' : 'top-full'}`}>
+                          <div className={`absolute z-40 w-64 rounded-card border border-line bg-paper-0 p-3 shadow-(--shadow-pop) ${ladoDaJanela(coluna + 0.5, top + HOUR_PX / 2)}`}>
                             {slotPopup(iso, `${hh}:${mm}`)}
                           </div>
                         </details>
@@ -440,7 +448,7 @@ function TimeGrid({ days, events, tz, dayHref, todayISO, slotHref, slotPopup }: 
                   const top = (p.start.hour + p.start.minute / 60 - hStart) * HOUR_PX
                   const height = Math.max(p.end.diff(p.start, 'hours').hours * HOUR_PX - 2, 18)
                   return (
-                    <EventBlock key={p.ev.id} p={p} top={top} height={height} left="2px" width="calc(100% - 4px)" hideLabel={bgMuted.get(p.ev.id)} />
+                    <EventBlock key={p.ev.id} p={p} top={top} height={height} left="2px" width="calc(100% - 4px)" janela={ladoDaJanela(coluna + 0.5, top + height)} hideLabel={bgMuted.get(p.ev.id)} />
                   )
                 })}
                 {fgEvents.map((p) => {
@@ -449,7 +457,7 @@ function TimeGrid({ days, events, tz, dayHref, todayISO, slotHref, slotPopup }: 
                   const height = Math.max(p.end.diff(p.start, 'hours').hours * HOUR_PX - 2, 18)
                   const width = `calc(${100 / of}% - 4px)`
                   const left = `calc(${(100 / of) * lane}% + 2px)`
-                  return <EventBlock key={p.ev.id} p={p} top={top} height={height} left={left} width={width} />
+                  return <EventBlock key={p.ev.id} p={p} top={top} height={height} left={left} width={width} janela={ladoDaJanela(coluna + (lane + 0.5) / of, top + height)} />
                 })}
               </div>
             )

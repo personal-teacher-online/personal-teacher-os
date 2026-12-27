@@ -1,11 +1,11 @@
 // Shell do painel da professora — "Papel & Tinta": faixa de tinta no topo
 // (eco da capa noturna) e superfície de papel para a leitura densa da agenda.
 import Image from 'next/image'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { MARCA } from '@/lib/brand/constants'
 import { PopupManager } from '@/components/PopupManager'
 import { UiBeacon } from '@/components/UiBeacon'
+import { Link } from '@/components/kit/SoltarNavegacao'
 import { Toaster } from '@/components/kit/toaster'
 import { RecadoDoPortal } from '@/components/portal/RecadoDoPortal'
 

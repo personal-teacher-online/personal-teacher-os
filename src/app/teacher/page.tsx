@@ -1,19 +1,19 @@
 import { DateTime } from 'luxon'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { expandirJanelasSemanais } from '@/lib/agenda/janelas-semanais'
 import { DateField } from '@/components/DateField'
 import { CalendarGrid, type CalEvent } from '@/components/CalendarGrid'
+import { Link } from '@/components/kit/SoltarNavegacao'
 import { subtractBusy } from '@/lib/google/busy-subtract'
 import { TimeField } from '@/components/TimeField'
 import { googleOAuthConfigFromEnv } from '@/lib/google/oauth'
 import { googleBusyForTeacher } from '@/lib/google/sync'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fmtBRL, tzLabel, tzSuffix } from '@/lib/format'
-import { one } from '@/lib/embed'
+import { listarAlunos } from '@/data/teacher/alunos'
+import { horaDosAlunos, lerDetalhesDasAulas } from '@/data/teacher/remarcar'
 import { aulaQueEncosta } from '@/lib/windows'
 import { conferirHoraCivil } from '@/lib/admin/hora-civil'
-import { KOLB_STYLE_LABEL } from '@/lib/briefing/schema'
 import {
   btnInk,
   btnInkSm,
@@ -58,13 +58,6 @@ const ABAS: { key: Aba; label: string }[] = [
   { key: 'conta', label: 'Conta' },
 ]
 
-/** "2026-07-28 20:00 Europe/Lisbon" → "20:00 (horário de Lisboa)". */
-function humanSnapshot(snapshot: string): string | null {
-  const m = snapshot.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?::\d{2})? (.+)$/)
-  if (!m) return null
-  return `${m[2]} (${tzSuffix(m[3])})`
-}
-
 export default async function TeacherPage({
   searchParams,
 }: {
@@ -83,16 +76,25 @@ export default async function TeacherPage({
   } = await supabase.auth.getUser()
   // Filtro explícito por auth.uid(): a dona é admin (admin_all veria todas as
   // linhas) — "a própria professora" é sempre a do profile logado.
-  const { data: teacher } = await supabase
+  const { data: teacher, error: erroProfessora } = await supabase
     .from('teachers')
     .select('id, display_name, iana_tz')
     .eq('profile_id', user?.id ?? '')
     .maybeSingle()
 
+  if (erroProfessora) {
+    console.error('[painel da professora · leitura da professora falhou]', erroProfessora.message)
+    return (
+      <main className="flex flex-col items-start gap-3">
+        <p role="alert" className="text-base font-medium text-ink-900">Não foi possível carregar seu painel.</p>
+        <a className="btn-ac-soft" href={`/teacher?aba=${aba}`}>Tentar de novo</a>
+      </main>
+    )
+  }
   if (!teacher) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-ink-400">Sua conta não está vinculada a uma professora. Fale com a administração.</p>
+        <p className="text-base font-medium text-ink-900">Sua conta não está vinculada a uma professora. Fale com a administração.</p>
       </main>
     )
   }
@@ -128,7 +130,7 @@ export default async function TeacherPage({
   const [{ data: agenda }, { data: windows }, { data: statements }, { data: gcal }] = await Promise.all([
     supabase
       .from('teacher_agenda')
-      .select('id, starts_at_utc, ends_at_utc, state, local_time_snapshot, student_label, confirmed_at, contract_id')
+      .select('id, starts_at_utc, ends_at_utc, state, student_label, confirmed_at, contract_id')
       .gte('starts_at_utc', since)
       .lte('starts_at_utc', until)
       .order('starts_at_utc'),
@@ -158,15 +160,10 @@ export default async function TeacherPage({
   // Cronograma M3-UI (20/07): dados das abas Alunos (lista + status de
   // briefing/plano) e Aulas (módulos por contrato + apontamentos feitos).
   const agendaIds = (agenda ?? []).map((x) => x.id)
-  const [{ data: meusContratos }, { data: planItems }, { data: contentReports }] = await Promise.all([
-    aba === 'alunos'
-      ? supabase
-          .from('contracts')
-          .select('id, status, students!contracts_student_id_fkey(id, display_name, level)')
-          .eq('teacher_id', teacher.id)
-          .eq('contract_type', 'private_1on1')
-          .neq('status', 'ended')
-      : Promise.resolve({ data: null }),
+  const comAulas = aba === 'agenda' || aba === 'aulas'
+  const [alunos, detalhes, { data: planItems }, { data: contentReports }] = await Promise.all([
+    aba === 'alunos' ? listarAlunos(supabase) : null,
+    comAulas ? lerDetalhesDasAulas(supabase, agendaIds) : null,
     aba === 'aulas'
       ? supabase
           .from('study_plan_items')
@@ -180,19 +177,6 @@ export default async function TeacherPage({
           .in('class_instance_id', agendaIds)
       : Promise.resolve({ data: null }),
   ])
-  const briefingKolb = new Map<string, string | null>()
-  const contratosComPlano = new Set<string>()
-  if (aba === 'alunos' && (meusContratos ?? []).length) {
-    const sids = (meusContratos ?? []).map((c) => one(c.students)?.id).filter(Boolean) as string[]
-    const [{ data: bfs }, { data: pls }] = await Promise.all([
-      sids.length
-        ? supabase.from('briefings').select('student_id, status, kolb_style').in('student_id', sids)
-        : Promise.resolve({ data: [] }),
-      supabase.from('study_plans').select('contract_id').in('contract_id', (meusContratos ?? []).map((c) => c.id)),
-    ])
-    for (const b of bfs ?? []) briefingKolb.set(b.student_id, b.status === 'submitted' ? b.kolb_style : null)
-    for (const p of pls ?? []) contratosComPlano.add(p.contract_id)
-  }
   const itensPorContrato = new Map<string, { id: string; position: number; title: string }[]>()
   for (const it of planItems ?? []) {
     const cid = (Array.isArray(it.study_plans) ? it.study_plans[0] : it.study_plans)?.contract_id
@@ -206,6 +190,11 @@ export default async function TeacherPage({
 
   const fmt = (utc: string) =>
     DateTime.fromISO(utc, { zone: 'utc' }).setZone(teacher.iana_tz).setLocale('pt-BR').toFormat("ccc, dd/LL 'às' HH:mm")
+
+  const mostrarHoraDosAlunos = (x: { id: string; starts_at_utc: string }) =>
+    horaDosAlunos(x.starts_at_utc, teacher.iana_tz, detalhes?.get(x.id)?.students ?? []).map((linha) => (
+      <span key={linha} className="block text-sm font-medium text-ink-900">{linha}</span>
+    ))
 
   const nowTz = DateTime.now().setZone(teacher.iana_tz)
   const todayISO = nowTz.toFormat('yyyy-LL-dd')
@@ -246,15 +235,8 @@ export default async function TeacherPage({
         popup: (
           <div className="flex flex-col gap-1 text-sm">
             <span className="font-semibold text-ink-900">{x.student_label ?? '—'}</span>
-            <span className="text-xs text-ink-600">
-              {fmt(x.starts_at_utc)}
-              {humanSnapshot(x.local_time_snapshot) && (
-                <>
-                  <br />
-                  para o aluno: {humanSnapshot(x.local_time_snapshot)}
-                </>
-              )}
-            </span>
+            <span className="font-medium text-ink-900">{fmt(x.starts_at_utc)}</span>
+            {mostrarHoraDosAlunos(x)}
             <span className="text-xs text-ink-400">{STATE_LABEL[x.state] ?? x.state}</span>
           </div>
         ),
@@ -321,19 +303,30 @@ export default async function TeacherPage({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-ink-900">Olá, {teacher.display_name}!</h1>
-          <p className="text-sm text-ink-400">
-            Tudo aqui está no seu fuso ({tzLabel(teacher.iana_tz)}).
+          <p className="text-sm font-medium text-ink-600">
+            Horários de {tzLabel(teacher.iana_tz)}
           </p>
         </div>
-        <nav className="flex items-center gap-1" aria-label="Seções do painel">
+        <nav className="flex flex-wrap items-center gap-1" aria-label="Seções do painel">
           {ABAS.map((t) => (
-            <Link key={t.key} href={t.key === 'agenda' ? '/teacher' : `/teacher?aba=${t.key}`} className={aba === t.key ? chipBrandOn : chipOff}>
+            <Link
+              key={t.key}
+              href={t.key === 'agenda' ? '/teacher' : `/teacher?aba=${t.key}`}
+              aria-current={aba === t.key ? 'page' : undefined}
+              className={`${aba === t.key ? chipBrandOn : chipOff} text-sm! px-2!`}
+            >
               {t.label}
             </Link>
           ))}
         </nav>
       </header>
 
+      {comAulas && !detalhes && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-medium text-warn-700">Não foi possível carregar a hora dos alunos.</p>
+          <a className="btn-ac-soft" href={`/teacher?aba=${aba}&d=${anchor}`}>Tentar de novo</a>
+        </div>
+      )}
 
       {aba === 'agenda' && (
         <>
@@ -450,6 +443,7 @@ export default async function TeacherPage({
           <SidePanel
             title="Disponibilidade e bloqueios"
             closeHref={`/teacher${anchor !== todayISO ? `?d=${anchor}` : ''}`}
+            Link={Link}
           >
           <section className="flex flex-col gap-3">
             <SectionTitle>Sua disponibilidade semanal</SectionTitle>
@@ -565,48 +559,44 @@ export default async function TeacherPage({
         </>
       )}
 
-      {/* Cronograma M3-UI: seus alunos → plano de estudos de cada um */}
       {aba === 'alunos' && (
-        <section className="flex flex-col gap-3">
+        <section className="mx-auto flex w-full max-w-4xl flex-col gap-3">
           <SectionTitle>Seus alunos</SectionTitle>
-          <p className="text-xs text-ink-400">
-            O plano de estudos de cada aluno nasce da trilha do nível dele e é personalizado por
-            você — com o briefing (interesses + estilo de aprendizagem) como guia.
-          </p>
-          {(meusContratos ?? []).length === 0 ? (
+          {!alunos ? (
+            <Card className="flex flex-col items-start gap-3 p-5">
+              <p role="alert" className="text-base font-medium text-ink-900">Não foi possível carregar seus alunos.</p>
+              <a className="btn-ac-soft" href="/teacher?aba=alunos">Tentar de novo</a>
+            </Card>
+          ) : alunos.length === 0 ? (
             <EmptyState title="Nenhum aluno ativo no momento." />
           ) : (
-            <ul className="divide-y divide-line-soft rounded-card border border-line-soft bg-paper-0 shadow-(--shadow-card)">
-              {(meusContratos ?? []).map((ct) => {
-                const st = one(ct.students)
-                const kolb = st ? briefingKolb.get(st.id) : undefined
-                return (
-                  <li key={ct.id}>
-                    <Link
-                      href={`/teacher/alunos/${ct.id}`}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-paper-100"
-                    >
-                      <span className="flex min-w-0 items-baseline gap-2">
-                        <span className="font-semibold text-ink-900">{st?.display_name ?? '—'}</span>
-                        {st?.level && <Pill tone="brand">{st.level}</Pill>}
+            <ul className="divide-y divide-line rounded-card border border-line bg-paper-0">
+              {alunos.map((a) => (
+                <li key={a.contract_id}>
+                  <Link
+                    href={`/teacher/alunos/${a.contract_id}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-paper-100"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2 font-semibold text-ink-900">
+                        <span className="[overflow-wrap:anywhere]">{a.display_name}</span>
+                        {a.level && <span className="text-sm font-medium text-ac-deep">{a.level}</span>}
+                        {a.status === 'paused' && <span className="text-sm font-medium text-ink-900">Em pausa</span>}
+                        {a.periodo && <span className="w-full text-sm font-medium text-ink-900">{a.periodo}</span>}
                       </span>
-                      <span className="flex items-center gap-2">
-                        {kolb ? (
-                          <Pill tone="ok">{KOLB_STYLE_LABEL[kolb]?.nome ?? kolb}</Pill>
-                        ) : (
-                          <Pill tone="warn">briefing pendente</Pill>
-                        )}
-                        {contratosComPlano.has(ct.id) ? (
-                          <Pill tone="neutral">plano criado</Pill>
-                        ) : (
-                          <Pill tone="warn">sem plano</Pill>
-                        )}
-                        <span className="text-xs font-semibold text-brand-700">abrir →</span>
+                      <span className="text-sm font-medium text-ink-900">
+                        {a.student_id ? (
+                          <>
+                            {a.briefingEnviado ? 'Briefing recebido' : 'Briefing pendente'}
+                            {' · '}{a.temPlano ? 'Plano criado' : 'Sem plano'}
+                          </>
+                        ) : 'Aulas em grupo'}
                       </span>
-                    </Link>
-                  </li>
-                )
-              })}
+                    </span>
+                    <span className="text-sm font-semibold text-ac-deep">Abrir <span aria-hidden>→</span></span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           )}
         </section>
@@ -665,7 +655,7 @@ export default async function TeacherPage({
                       return (
                         <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                           <div className="min-w-0">
-                            <span className="font-mono text-xs font-semibold text-ink-900 first-letter:uppercase">
+                            <span className="font-mono text-sm font-semibold text-ink-900 first-letter:uppercase">
                               {fmt(x.starts_at_utc)}
                             </span>
                             <span className="ml-2 font-semibold text-ink-900">{x.student_label ?? '—'}</span>
@@ -673,11 +663,7 @@ export default async function TeacherPage({
                             {x.state === 'scheduled' && x.confirmed_at && (
                               <span className="ml-2 text-xs font-bold text-ok-700">✓ confirmada</span>
                             )}
-                            {humanSnapshot(x.local_time_snapshot) && (
-                              <span className="ml-2 text-xs text-ink-400">
-                                aluno: {humanSnapshot(x.local_time_snapshot)}
-                              </span>
-                            )}
+                            {mostrarHoraDosAlunos(x)}
                           </div>
                           <div className="flex items-center gap-2">
                             {/* M2 (01/09/2026): a professora REMARCA e CANCELA a
