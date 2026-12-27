@@ -9,12 +9,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, createElement as h, Fragment, Profiler, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ClickFeedback } from '@/components/ClickFeedback'
 import { ManterDigitado } from '@/components/kit/ManterDigitado'
 import { SoltarEnvio } from '@/components/kit/SoltarEnvio'
 import { Link } from '@/components/kit/SoltarNavegacao'
+import { SidePanel } from '@/components/ui'
 
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -197,6 +199,14 @@ describe('SoltarNavegacao — o clique num link que abre outra tela', () => {
       // O "fechar" do painel lateral mora em `ui.tsx`, dividido com a administração.
       for (const painel of codigo.match(/<SidePanel\b[^>]*>/g) ?? []) expect(painel, tela).toContain('Link={Link}')
     }
+  })
+
+  it('o painel lateral fecha pelo link que a tela lhe passa, no "fechar" e no clique fora', () => {
+    const DaTela = ({ children }: ComponentProps<typeof Link>) => h('a', { 'data-da-tela': '' }, children)
+    const html = renderToStaticMarkup(
+      h(SidePanel, { title: 'Disponibilidade', closeHref: '/teacher', Link: DaTela, children: null }))
+    expect(html.match(/<a\b/g)).toHaveLength(2)
+    expect(html.match(/<a data-da-tela/g) ?? []).toHaveLength(2)
   })
 })
 
