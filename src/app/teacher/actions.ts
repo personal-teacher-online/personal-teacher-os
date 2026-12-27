@@ -269,19 +269,21 @@ export async function generateStudyPlanAction(formData: FormData) {
 
 export async function updatePlanItemAction(formData: FormData) {
   const contract = String(formData.get('contract_id') ?? '')
+  const item = String(formData.get('item_id') ?? '')
   const supabase = await createClient()
   const { error } = await supabase.rpc('update_study_plan_item', {
-    p_item: String(formData.get('item_id') ?? ''),
+    p_item: item,
     p_theme: String(formData.get('theme') ?? '') || null,
     p_approach: String(formData.get('approach') ?? '') || null,
     p_flexge_lesson_id: String(formData.get('flexge_lesson_id') ?? '') || null,
     p_flexge_lesson_href: String(formData.get('flexge_lesson_href') ?? '') || null,
   })
   if (error) return atualizarFicha(recusaParaTela(error, 'Falha ao salvar o módulo'))
-  if (formData.get('editor') !== '1' || !ID_DE_AULA.test(contract)) return atualizarFicha('Módulo atualizado. ✓')
+  if (formData.get('editor') !== '1' || !ID_DE_AULA.test(contract) || !ID_DE_AULA.test(item)) return atualizarFicha('Módulo atualizado. ✓')
   await gravarFlash('Módulo atualizado. ✓')
   revalidatePath(`/teacher/alunos/${contract}`)
-  redirect(`/teacher/alunos/${contract}`)
+  // Sem o # a ficha voltaria ao topo, longe do módulo que ela acabou de salvar.
+  redirect(`/teacher/alunos/${contract}#modulo-${item}`)
 }
 
 export async function suggestPlanAction(formData: FormData) {

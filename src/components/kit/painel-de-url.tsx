@@ -79,6 +79,7 @@ export function PainelDeUrl({
   const painel = useRef<HTMLDivElement | null>(null)
   const comoVeio = useRef('')
   const cursor = useRef<HTMLElement | null>(null)
+  const quemAbriu = useRef<HTMLElement | null>(null)
 
   // O conteúdo entra na tela depois desta casca, num portal: é aqui que se sabe como ele veio.
   const montar = useCallback(
@@ -100,7 +101,7 @@ export function PainelDeUrl({
         // da volta a pessoa pediu este mesmo endereço, o painel nem sai da
         // árvore, e é isto que o abre de novo (ADR-030).
         setAberto(true)
-        router.push(voltarPara)
+        router.push(voltarPara, { scroll: false })
       })
     }, 180)
   }
@@ -124,6 +125,12 @@ export function PainelDeUrl({
     >
       <SheetContent
         ref={montar}
+        // Quem abre é um link da página, que o Radix não conhece: sem isto o foco iria para o
+        // corpo dela. A volta do foco não rola nada; onde a página para é decisão da navegação.
+        onOpenAutoFocus={() => {
+          quemAbriu.current = document.activeElement as HTMLElement | null
+        }}
+        onCloseAutoFocus={() => quemAbriu.current?.focus({ preventScroll: true })}
         onEscapeKeyDown={(e) => {
           // Com a lista de sugestões de um campo aberta, o Esc é dela. O painel
           // o recebe primeiro, então é ele que tem de abrir mão.

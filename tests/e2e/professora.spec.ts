@@ -43,6 +43,30 @@ it('professora abre Alunos, personaliza o plano no celular e vê o que salvou', 
     expect(await tema.inputValue()).toBe(novo)
     await fechar.click()
     await tema.waitFor({ state: 'hidden' })
+
+    // No fim da lista: fechar deixa a página onde estava, e salvar volta ao módulo salvo.
+    const ultimo = page.getByRole('link', { name: /^Personalizar módulo/ }).last()
+    const rolagem = () => page.evaluate(() => window.scrollY)
+    const comFoco = () => ultimo.evaluate((a) => a === document.activeElement)
+    await ultimo.scrollIntoViewIfNeeded()
+    const onde = await rolagem()
+    expect(onde).toBeGreaterThan(0)
+    await ultimo.click()
+    await tema.waitFor()
+    await fechar.click()
+    await page.waitForURL((u) => !u.search)
+    expect(await rolagem()).toBe(onde)
+    expect(await comFoco()).toBe(true)
+    await ultimo.click()
+    await tema.fill('Pedir a conta no restaurante')
+    await page.getByRole('button', { name: 'Salvar módulo' }).click()
+    await page.getByText('Módulo atualizado. ✓').waitFor()
+    await tema.waitFor({ state: 'hidden' })
+    const { y, height } = (await ultimo.boundingBox())!
+    expect(y).toBeGreaterThan(0)
+    expect(y + height).toBeLessThan(844)
+    expect(await comFoco()).toBe(true)
+
     await page.getByRole('link', { name: /Seus alunos/ }).click()
     await page.getByRole('link', { name: /Sabrina.*Plano criado/ }).waitFor()
   } finally {

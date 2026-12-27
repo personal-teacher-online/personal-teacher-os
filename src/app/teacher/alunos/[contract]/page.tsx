@@ -156,9 +156,11 @@ export default async function PlanoDoAlunoPage({
                       {i.title}
                       {apontados.has(i.id) && <span className="ml-2 text-sm font-semibold text-ok-700">aplicado em aula ✓</span>}
                     </p>
+                    {/* Salvar volta a este id, e o foco também. A folga deixa o cartão abaixo do recado. */}
                     <Link
+                      id={`modulo-${i.id}`}
                       href={`/teacher/alunos/${contract}?modulo=${i.id}`}
-                      className="btn-ac-soft"
+                      className="btn-ac-soft scroll-mt-36"
                       scroll={false}
                       aria-label={`Personalizar módulo ${i.position}`}
                     >

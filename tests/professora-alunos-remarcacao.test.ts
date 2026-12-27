@@ -4,7 +4,7 @@ import type { Sql } from 'postgres'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { refresh, revalidatePath } from 'next/cache'
-import { generateStudyPlanAction, suggestPlanAction } from '@/app/teacher/actions'
+import { generateStudyPlanAction, suggestPlanAction, updatePlanItemAction } from '@/app/teacher/actions'
 import { suggestStudyPlan } from '@/lib/ai/study-plan'
 import { gravarFlash } from '@/lib/portal/flash'
 import TeacherPage from '@/app/teacher/page'
@@ -249,6 +249,20 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     expect(revalidatePath).toHaveBeenLastCalledWith('/teacher')
     const ordem = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder.at(-1)!
     expect(ordem(revalidatePath)).toBeGreaterThan(ordem(refresh))
+  })
+
+  it('módulo salvo no painel: a ficha volta com o recado, no cartão que ela salvou', async () => {
+    const [item] = await sql`select id from study_plan_items where plan_id = ${plano} and position = 3`
+    const form = new FormData()
+    for (const [campo, valor] of Object.entries({
+      editor: '1', contract_id: dona.contractId, item_id: item.id, theme: 'Pedir informações no aeroporto',
+    })) form.set(campo, valor)
+    const volta = await updatePlanItemAction(form).then(() => '', (e: { digest: string }) => e.digest.split(';')[2])
+    expect(gravarFlash).toHaveBeenLastCalledWith('Módulo atualizado. ✓')
+    const [endereco, lugar] = volta.split('#')
+    expect(endereco).toBe(`/teacher/alunos/${dona.contractId}`)
+    const cartao = (await ficha(dona.contractId)).split('<li').find((li) => li.includes(`id="${lugar}"`))
+    expect(cartao ?? `nada na ficha com o id "${lugar}"`).toContain('Pedir informações no aeroporto')
   })
 
   it('mantém o vínculo pausado e omite o encerrado mesmo sem aulas na quinzena', async () => {

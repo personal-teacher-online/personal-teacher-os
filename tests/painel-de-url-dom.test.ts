@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 //
-// O painel lateral aberto pela URL (`PainelDeUrl`): fechar e abrir o mesmo de novo, o Esc
-// de uma lista de sugestões aberta dentro dele e o texto que ainda não foi salvo.
+// O painel lateral aberto pela URL (`PainelDeUrl`): fechar e abrir o mesmo de novo, o lugar da
+// página em que a pessoa estava, o Esc de uma lista de sugestões aberta dentro dele e o texto
+// que ainda não foi salvo.
 //
 // O roteador daqui imita o do Next no que importa: a troca de endereço é uma transição, e a
 // tela só muda quando a resposta chega. Pedido novo passa na frente do que ainda corre.
-import { act, createElement as h, startTransition, use, useEffect, useState, type ReactNode } from 'react'
+import { act, createElement as h, Fragment, startTransition, use, useEffect, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -19,8 +20,19 @@ import { PainelDeUrl } from '@/components/kit/painel-de-url'
 const FICHA = '/teacher/alunos/1'
 const MODULO = `${FICHA}?modulo=2`
 
-const roteador = vi.hoisted(() => ({ ir: (() => {}) as (para: string) => void, responder: [] as Array<() => void> }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: (para: string) => roteador.ir(para) }) }))
+const roteador = vi.hoisted(() => ({
+  ir: (() => {}) as (para: string) => void,
+  opcoes: undefined as unknown,
+  responder: [] as Array<() => void>,
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: (para: string, opcoes?: unknown) => {
+      roteador.opcoes = opcoes
+      roteador.ir(para)
+    },
+  }),
+}))
 
 function Tela({ children }: { children: ReactNode }) {
   const [rota, mudar] = useState<string | Promise<string>>(MODULO)
@@ -53,15 +65,17 @@ async function abrir({ pergunta = true } = {}) {
   document.body.appendChild(caixa)
   await act(async () => {
     raiz = createRoot(caixa)
-    raiz.render(h(Tela, null,
-      h(PainelDeUrl, {
-        titulo: 'Módulo 2',
-        voltarPara: FICHA,
-        confirmarDescarte: pergunta,
-        children: h('form', null,
-          h('textarea', { name: 'theme', defaultValue: 'Tema salvo' }),
-          h(FlexgeLessonPicker, { idName: 'aula_id', hrefName: 'aula_href' })),
-      })))
+    raiz.render(h(Fragment, null,
+      h('a', { href: MODULO }, 'Personalizar'),
+      h(Tela, null,
+        h(PainelDeUrl, {
+          titulo: 'Módulo 2',
+          voltarPara: FICHA,
+          confirmarDescarte: pergunta,
+          children: h('form', null,
+            h('textarea', { name: 'theme', defaultValue: 'Tema salvo' }),
+            h(FlexgeLessonPicker, { idName: 'aula_id', hrefName: 'aula_href' })),
+        }))))
   })
 }
 
@@ -116,6 +130,39 @@ describe('PainelDeUrl — fechar e abrir o mesmo de novo', () => {
     expect(tema()).toBeNull()
     await respostaChegar()
     expect(tema()).toBeNull()
+  })
+})
+
+describe('PainelDeUrl — quem sai dele continua no mesmo lugar da página', () => {
+  const link = () => caixa.querySelector('a')!
+  const irPara = async (rota: string) => {
+    await act(async () => roteador.ir(rota))
+    await respostaChegar()
+  }
+
+  it.each([
+    ['quando ela fecha', async () => {
+      await clicar('Fechar')
+      await saidaTerminar()
+      expect(roteador.opcoes).toEqual({ scroll: false })
+    }],
+    // A gravação aceita traz a ficha sem o painel, e é a ação quem escolhe onde a página para.
+    ['quando a tela nova chega sem ele', async () => {
+      await irPara(FICHA)
+      await saidaTerminar()
+    }],
+  ])('%s, a página não rola e o foco volta ao link que o abriu', async (_, sair) => {
+    await abrir()
+    await irPara(FICHA)
+    link().focus()
+    await irPara(MODULO)
+    expect(document.activeElement).toBe(tema())
+
+    const foco = vi.spyOn(link(), 'focus')
+    await sair()
+    expect(tema()).toBeNull()
+    expect(document.activeElement).toBe(link())
+    expect(foco).toHaveBeenLastCalledWith({ preventScroll: true })
   })
 })
 
