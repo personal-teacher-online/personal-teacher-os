@@ -144,6 +144,8 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
   it('identifica a dupla sem oferecer a geração de um plano individual', async () => {
     const html = await ficha(grupo)
     expect(html).toContain('Dupla da manhã')
+    const nomes = await sql`select display_name from students where id in (${dona.studentId}, ${segunda.studentId})`
+    for (const { display_name } of nomes) expect(html).toContain(`<li>${display_name}</li>`)
     expect(html).not.toContain('Gerar plano do semestre')
     expect(html).not.toContain('Briefing ainda não respondido')
   })
@@ -263,6 +265,17 @@ describe('Professora vinculada — lista, ficha e remarcação', () => {
     expect(endereco).toBe(`/teacher/alunos/${dona.contractId}`)
     const cartao = (await ficha(dona.contractId)).split('<li').find((li) => li.includes(`id="${lugar}"`))
     expect(cartao ?? `nada na ficha com o id "${lugar}"`).toContain('Pedir informações no aeroporto')
+  })
+
+  it('módulo recusado pelo banco: o recado sai e a ficha não troca de endereço, para o texto ficar no campo', async () => {
+    const form = new FormData()
+    for (const [campo, valor] of Object.entries({
+      editor: '1', contract_id: dona.contractId, item_id: '00000000-0000-4000-8000-000000000000', theme: 'Pedir informações no aeroporto',
+    })) form.set(campo, valor)
+    vi.mocked(refresh).mockClear()
+    await updatePlanItemAction(form) // um redirect lançaria aqui
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(gravarFlash).toHaveBeenLastCalledWith(expect.stringMatching(/^Falha ao salvar o módulo/))
   })
 
   it('mantém o vínculo pausado e omite o encerrado mesmo sem aulas na quinzena', async () => {
